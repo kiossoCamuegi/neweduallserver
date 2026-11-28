@@ -10,6 +10,7 @@
     "test:tenant": "node --test tests/tenantFoundation.test.js tests/tenantRuntime.test.js tests/tenantAuth.test.js",
     "test:branding": "node --test tests/tenantBranding.test.js",
     "check:tenant-routes": "node scripts/checkTenantRoutePolicies.js",
+    "audit:tenant-queries": "node scripts/auditTenantQueries.js",
     "test:isolation": "node --test tests/tenantIsolation.test.js",
     "test:return-to": "node --test tests/returnTo.test.js",
     "test:hr-chat": "node --test tests/hrChatAttachments.test.js",
