@@ -641,6 +641,30 @@ router.get("/chat/attachments/:id", async (req, res, next) => {
     return next(error);
   }
 });
+router.get("/chat/attachments/:id/thumbnail", async (req, res, next) => {
+  try {
+    const media = await hr.getChatAttachment(req.hr, req.params.id, {
+      thumbnail: true,
+    });
+    if (!fs.existsSync(media.path)) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "HR_CHAT_THUMBNAIL_NOT_FOUND", params: {} },
+        msg: "Miniatura não encontrada.",
+      });
+    }
+    res.setHeader("Content-Type", "image/webp");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader(
+      "Content-Disposition",
+      `inline; filename*=UTF-8''${encodeURIComponent(`${media.attachment.name}.thumb.webp`)}`
+    );
+    return res.sendFile(media.path);
+  } catch (error) {
+    return next(error);
+  }
+});
 router.post(
   "/chat/conversations/:conversationId/messages/media",
   handleChatMediaUpload,
@@ -661,8 +685,12 @@ router.post(
       const data = await hr.sendChatMessage(req.hr, req, {
         ...req.body,
         conversationId: req.params.conversationId,
+        clientMessageId: req.body?.clientMessageId || null,
         attachments,
       });
+      if (data?.duplicate) {
+        removeChatUploadedFiles(req.files);
+      }
       return res.status(201).json({ success: true, data });
     } catch (error) {
       removeChatUploadedFiles(req.files);

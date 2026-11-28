@@ -12,6 +12,8 @@
     "check:tenant-routes": "node scripts/checkTenantRoutePolicies.js",
     "docs:permissions": "node scripts/generatePermissionsDoc.js",
     "assets:audit": "node scripts/auditLegacyAssets.js",
+    "hr-chat:cleanup": "node scripts/cleanupHrChatOrphans.js",
+    "install:image-processing": "npm install --prefix vendor/image-processing sharp",
     "audit:tenant-queries": "node scripts/auditTenantQueries.js",
     "test:isolation": "node --test tests/tenantIsolation.test.js",
     "test:return-to": "node --test tests/returnTo.test.js",

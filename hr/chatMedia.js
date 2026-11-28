@@ -5,7 +5,14 @@ const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
 
-const CHAT_MEDIA_DIR = path.resolve(__dirname, "..", "uploads", "hr-chat");
+let sharp = null;
+try {
+  sharp = require("../vendor/image-processing/node_modules/sharp");
+} catch {}
+
+const CHAT_MEDIA_DIR = path.resolve(
+  process.env.HR_CHAT_MEDIA_DIR || path.join(__dirname, "..", "uploads", "hr-chat")
+);
 fs.mkdirSync(CHAT_MEDIA_DIR, { recursive: true });
 
 const MIME_EXTENSIONS = new Map([
@@ -193,11 +200,55 @@ function removeChatUploadedFiles(files = []) {
   }
 }
 
+async function createChatThumbnail(attachment) {
+  if (!sharp || attachment?.type !== "image") return attachment;
+  const source = safeChatMediaPath(attachment.storageKey);
+  if (!source || !fs.existsSync(source)) return attachment;
+  try {
+    const image = sharp(source, { animated: false });
+    const metadata = await image.metadata();
+    const thumbnailKey = `${attachment.storageKey.replace(/\.[^.]+$/, "")}.thumb.webp`;
+    const target = safeChatMediaPath(thumbnailKey);
+    if (!target) return attachment;
+    await image
+      .rotate()
+      .resize({ width: 480, height: 480, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 78 })
+      .toFile(target);
+    return {
+      ...attachment,
+      width: Number(metadata.width) || null,
+      height: Number(metadata.height) || null,
+      thumbnailKey,
+    };
+  } catch (error) {
+    console.warn("[hr-chat-thumbnail]", error.message);
+    return attachment;
+  }
+}
+
+async function removeChatAttachmentFiles(attachments = []) {
+  const keys = attachments.flatMap((attachment) => (
+    typeof attachment === "string"
+      ? [attachment]
+      : [attachment?.storageKey, attachment?.thumbnailKey].filter(Boolean)
+  ));
+  await Promise.all(keys.map((key) => (
+    new Promise((resolve) => {
+      const target = safeChatMediaPath(key);
+      if (!target || !fs.existsSync(target)) return resolve();
+      return fs.unlink(target, () => resolve());
+    })
+  )));
+}
+
 module.exports = {
   CHAT_MEDIA_DIR,
   attachmentFromStorageKey,
   attachmentsFromFiles,
+  createChatThumbnail,
   removeChatUploadedFiles,
+  removeChatAttachmentFiles,
   safeChatMediaPath,
   uploadChatMedia,
   validateUploadedChatFile,

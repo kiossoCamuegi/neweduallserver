@@ -1,11 +1,13 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const test = require("node:test");
 const mysql = require("mysql2/promise");
+const sharp = require("../vendor/image-processing/node_modules/sharp");
 
 require("dotenv").config({
   path: path.join(__dirname, "..", ".env.test"),
@@ -399,4 +401,126 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     }
     await dbState.end();
   }
+
+  const conversationResponse = await fetch(
+    "http://escola-a.localhost:7502/api/hr/chat/direct",
+    {
+      method: "POST",
+      headers: {
+        Cookie: cookieA,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ userId: 2 }),
+    }
+  );
+  assert.equal(conversationResponse.status, 200);
+  const conversation = await conversationResponse.json();
+  const conversationId = conversation.data.conversationId;
+  const png = await sharp({
+    create: {
+      width: 40,
+      height: 24,
+      channels: 4,
+      background: { r: 20, g: 80, b: 160, alpha: 1 },
+    },
+  }).png().toBuffer();
+  const clientMessageId = `retry-${Date.now()}`;
+
+  async function uploadChatPng() {
+    const form = new FormData();
+    form.append("type", "image");
+    form.append("content", "");
+    form.append("clientMessageId", clientMessageId);
+    form.append("media", new Blob([png], { type: "image/png" }), "retry-image.png");
+    const response = await fetch(
+      `http://escola-a.localhost:7502/api/hr/chat/conversations/${conversationId}/messages/media`,
+      {
+        method: "POST",
+        headers: { Cookie: cookieA },
+        body: form,
+      }
+    );
+    return {
+      status: response.status,
+      body: await response.json(),
+    };
+  }
+
+  const firstUpload = await uploadChatPng();
+  assert.equal(firstUpload.status, 201, JSON.stringify(firstUpload.body));
+  const secondUpload = await uploadChatPng();
+  assert.equal(secondUpload.status, 201, JSON.stringify(secondUpload.body));
+  assert.equal(secondUpload.body.data.id, firstUpload.body.data.id);
+  assert.equal(secondUpload.body.data.duplicate, true);
+
+  const attachment = firstUpload.body.data.attachments[0];
+  assert.ok(attachment.databaseId);
+  assert.ok(attachment.width > 0);
+  assert.ok(attachment.height > 0);
+  assert.match(attachment.thumbnailUrl, /\/thumbnail$/);
+  const thumbnailResponse = await fetch(
+    `http://escola-a.localhost:7502${attachment.thumbnailUrl}`,
+    { headers: { Cookie: cookieA } }
+  );
+  assert.equal(thumbnailResponse.status, 200);
+  assert.equal(thumbnailResponse.headers.get("content-type"), "image/webp");
+  assert.equal(thumbnailResponse.headers.get("x-content-type-options"), "nosniff");
+
+  const dbChat = await mysql.createConnection({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+  });
+  try {
+    const [messageRows] = await dbChat.query(
+      `SELECT COUNT(*) AS total
+         FROM eduall_chat_messages
+        WHERE ed_chat_message_institute_code = ?
+          AND ed_chat_message_conversation_id = ?
+          AND ed_chat_message_client_id = ?`,
+      ["DEV-ESCOLA-A", conversationId, clientMessageId]
+    );
+    assert.equal(Number(messageRows[0].total), 1);
+  } finally {
+    await dbChat.end();
+  }
+
+  const deleteResponse = await fetch(
+    `http://escola-a.localhost:7502/api/hr/chat/conversations/${conversationId}/messages/${firstUpload.body.data.id}`,
+    {
+      method: "DELETE",
+      headers: { Cookie: cookieA },
+    }
+  );
+  assert.equal(deleteResponse.status, 200);
+  assert.equal(
+    fs.existsSync(path.join(__dirname, "..", "uploads", "hr-chat", attachment.storageKey)),
+    false
+  );
+  assert.equal(
+    fs.existsSync(path.join(__dirname, "..", "uploads", "hr-chat", attachment.thumbnailKey)),
+    false
+  );
+
+  const orphanPath = path.join(
+    __dirname,
+    "..",
+    "uploads",
+    "hr-chat",
+    "orphan-test.bin"
+  );
+  fs.writeFileSync(orphanPath, "orphan");
+  const oldDate = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  fs.utimesSync(orphanPath, oldDate, oldDate);
+  execFileSync("node", ["scripts/cleanupHrChatOrphans.js", "--apply", "--older-than-hours=1"], {
+    cwd: path.resolve(__dirname, ".."),
+    env: {
+      ...process.env,
+      TENANT_ENV_FILE: ".env.test",
+      ALLOW_CHAT_CLEANUP: process.env.DB_NAME,
+    },
+  });
+  assert.equal(fs.existsSync(orphanPath), false);
 });

@@ -170,6 +170,8 @@ async function migrate(connection) {
 
   await executeSqlFile(connection, "051_multitenant_foundation.up.sql");
   await executeSqlFile(connection, "052_hr_chat_attachments.up.sql");
+  await executeSqlFile(connection, "053_hr_chat_attachment_scan.up.sql");
+  await executeSqlFile(connection, "054_hr_chat_client_message_id.up.sql");
 
   const [institutes] = await connection.query(
     `SELECT ed_institute_id, ed_institute_code, ed_institute_name,

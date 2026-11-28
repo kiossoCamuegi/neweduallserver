@@ -7,7 +7,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const mediaDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "eduall-chat-media-"));
+process.env.HR_CHAT_MEDIA_DIR = mediaDirectory;
 const {
+  createChatThumbnail,
   safeChatMediaPath,
   validateUploadedChatFile,
 } = require("../hr/chatMedia");
@@ -36,4 +39,28 @@ test("rotas de anexos exigem sessão, tenant e pertença à conversa", () => {
   assert.match(routes, /chat\/attachments\/:id/);
   assert.match(routes, /X-Content-Type-Options", "nosniff"/);
   assert.match(service, /ed_hr_chat_participant_user_id = \?/);
+});
+
+test("gera miniatura webp e guarda dimensões da imagem", async () => {
+  const sharp = require("../vendor/image-processing/node_modules/sharp");
+  const storageKey = "DEV-ESCOLA-A/hr-chat/1/image.png";
+  const imagePath = path.join(mediaDirectory, storageKey);
+  fs.mkdirSync(path.dirname(imagePath), { recursive: true });
+  await sharp({
+    create: {
+      width: 32,
+      height: 20,
+      channels: 4,
+      background: { r: 20, g: 120, b: 80, alpha: 1 },
+    },
+  }).png().toFile(imagePath);
+
+  const result = await createChatThumbnail({
+    type: "image",
+    storageKey,
+  });
+  assert.equal(result.width, 32);
+  assert.equal(result.height, 20);
+  assert.match(result.thumbnailKey, /image\.thumb\.webp$/);
+  assert.equal(fs.existsSync(path.join(mediaDirectory, result.thumbnailKey)), true);
 });

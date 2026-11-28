@@ -13,7 +13,13 @@ const {
 } = require("./rules");
 const { safeMediaPath } = require("./feedMedia");
 const { storage } = require("../storage");
-const { attachmentFromStorageKey, safeChatMediaPath } = require("./chatMedia");
+const {
+  attachmentFromStorageKey,
+  createChatThumbnail,
+  removeChatAttachmentFiles,
+  safeChatMediaPath,
+} = require("./chatMedia");
+const { scanAttachment } = require("./attachmentScanner");
 const { safeStoryMediaPath } = require("./storyMedia");
 const realtime = require("../realtime/realtime");
 const notifications = require("../notifications/service");
@@ -2441,7 +2447,8 @@ async function updateChatGroupAvatar(ctx, req, conversationId, input) {
 }
 
 async function deleteChatGroup(ctx, req, conversationId) {
-  return transaction(async (connection) => {
+  let attachmentFiles = [];
+  const result = await transaction(async (connection) => {
     const conversation = await assertConversationMember(ctx, Number(conversationId), connection, true);
     if (conversation.type !== "group" || (conversation.role !== "admin" && Number(conversation.createdBy) !== ctx.userId)) {
       fail(403, "HR_CHAT_GROUP_ADMIN_REQUIRED", "Só os administradores podem apagar o grupo.");
@@ -2453,10 +2460,31 @@ async function deleteChatGroup(ctx, req, conversationId) {
           AND ed_hr_chat_conversation_institute_code = ?`,
       [conversationId, ctx.instituteCode]
     );
+    const [attachments] = await connection.query(
+      `SELECT ed_hr_chat_attachment_storage_key AS storageKey,
+              ed_hr_chat_attachment_thumbnail_key AS thumbnailKey
+         FROM eduall_hr_chat_attachments
+        WHERE ed_hr_chat_attachment_conversation_id = ?
+          AND ed_hr_chat_attachment_institute_code = ?
+          AND ed_hr_chat_attachment_status = 'active'`,
+      [conversationId, ctx.instituteCode]
+    );
+    attachmentFiles = attachments;
+    await connection.query(
+      `UPDATE eduall_hr_chat_attachments
+          SET ed_hr_chat_attachment_status = 'deleted',
+              ed_hr_chat_attachment_deleted_at = NOW()
+        WHERE ed_hr_chat_attachment_conversation_id = ?
+          AND ed_hr_chat_attachment_institute_code = ?
+          AND ed_hr_chat_attachment_status = 'active'`,
+      [conversationId, ctx.instituteCode]
+    );
     await audit(connection, ctx, req, "apagar_grupo_chat", "chat_group", conversationId,
       conversation, null);
     return { id: Number(conversationId) };
   });
+  await removeChatAttachmentFiles(attachmentFiles);
+  return result;
 }
 
 async function listChatMessages(ctx, conversationId) {
@@ -2581,7 +2609,7 @@ async function getChatMedia(ctx, storageKey) {
   return { path: filePath, attachment: storedAttachment };
 }
 
-async function getChatAttachment(ctx, attachmentId) {
+async function getChatAttachment(ctx, attachmentId, { thumbnail = false } = {}) {
   const numericId = Number(attachmentId);
   if (!numberOrNull(numericId)) {
     fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
@@ -2601,7 +2629,10 @@ async function getChatAttachment(ctx, attachmentId) {
   );
   const row = rows[0];
   if (!row) fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
-  const filePath = safeChatMediaPath(row.ed_hr_chat_attachment_storage_key);
+  const storageKey = thumbnail
+    ? row.ed_hr_chat_attachment_thumbnail_key
+    : row.ed_hr_chat_attachment_storage_key;
+  const filePath = safeChatMediaPath(storageKey);
   if (!filePath) fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
   return {
     path: filePath,
@@ -2611,6 +2642,10 @@ async function getChatAttachment(ctx, attachmentId) {
       mimeType: row.ed_hr_chat_attachment_mime_type,
       size: Number(row.ed_hr_chat_attachment_size_bytes),
       storageKey: row.ed_hr_chat_attachment_storage_key,
+      thumbnailKey: row.ed_hr_chat_attachment_thumbnail_key,
+      width: row.ed_hr_chat_attachment_width,
+      height: row.ed_hr_chat_attachment_height,
+      scanStatus: row.ed_hr_chat_attachment_scan_status,
     },
   };
 }
@@ -2660,8 +2695,20 @@ async function editChatMessage(ctx, req, conversationId, messageId, input) {
 
 async function deleteChatMessage(ctx, req, conversationId, messageId) {
   await assertConversationMember(ctx, Number(conversationId));
-  return transaction(async (connection) => {
+  let attachmentFiles = [];
+  const result = await transaction(async (connection) => {
     const message = await editableChatMessage(ctx, Number(conversationId), Number(messageId), connection, true);
+    const [attachments] = await connection.query(
+      `SELECT ed_hr_chat_attachment_storage_key AS storageKey,
+              ed_hr_chat_attachment_thumbnail_key AS thumbnailKey
+         FROM eduall_hr_chat_attachments
+        WHERE ed_hr_chat_attachment_message_id = ?
+          AND ed_hr_chat_attachment_conversation_id = ?
+          AND ed_hr_chat_attachment_institute_code = ?
+          AND ed_hr_chat_attachment_status = 'active'`,
+      [messageId, conversationId, ctx.instituteCode]
+    );
+    attachmentFiles = attachments;
     await connection.query(
       `UPDATE eduall_chat_messages
           SET ed_chat_message_deleted = 1
@@ -2684,6 +2731,8 @@ async function deleteChatMessage(ctx, req, conversationId, messageId) {
       message, null);
     return { id: Number(messageId) };
   });
+  await removeChatAttachmentFiles(attachmentFiles);
+  return result;
 }
 
 async function toggleChatMessageReaction(ctx, conversationId, messageId, input) {
@@ -2752,10 +2801,41 @@ async function sendChatMessage(ctx, req, input) {
     : "text";
   const content = cleanText(input?.content, 10000);
   const encryptedContent = encryptContent(content);
+  const clientMessageId = cleanText(input?.clientMessageId, 100) || null;
   const attachments = Array.isArray(input?.attachments) ? input.attachments.slice(0, 25) : [];
   if (!content && !attachments.length) fail(422, "HR_MESSAGE_REQUIRED", "Escreva uma mensagem.");
   return transaction(async (connection) => {
     const conversation = await assertConversationMember(ctx, conversationId, connection, true);
+    if (clientMessageId) {
+      const [existing] = await connection.query(
+        `SELECT ed_hr_chat_message_uid AS id,
+                ed_chat_message_from AS fromUserId,
+                ed_chat_message_content AS content,
+                ed_chat_message_type AS type,
+                ed_chat_message_attachments AS attachments,
+                ed_chat_message_reply_to_uid AS replyToId,
+                ed_chat_message_registertime AS createdAt,
+                ed_chat_message_edited_at AS editedAt
+           FROM eduall_chat_messages
+          WHERE ed_chat_message_institute_code = ?
+            AND ed_chat_message_conversation_id = ?
+            AND ed_chat_message_client_id = ?
+            AND ed_chat_message_deleted = 0
+          LIMIT 1
+          FOR UPDATE`,
+        [ctx.instituteCode, conversationId, clientMessageId]
+      );
+      if (existing[0]) {
+        return {
+          ...existing[0],
+          id: Number(existing[0].id),
+          conversationId,
+          content: safeDecryptContent(existing[0].content) || "",
+          attachments: revealChatAttachments(existing[0].attachments),
+          duplicate: true,
+        };
+      }
+    }
     const [members] = await connection.query(
       `SELECT ed_hr_chat_participant_user_id AS userId
          FROM eduall_hr_chat_participants
@@ -2791,10 +2871,11 @@ async function sendChatMessage(ctx, req, input) {
          ed_chat_message_to, ed_chat_message_group_code,
          ed_chat_message_conversation_id, ed_chat_message_content,
          ed_chat_message_type, ed_chat_message_gif, ed_chat_message_attachments,
+         ed_chat_message_client_id,
          ed_chat_message_reply_to_uid, ed_chat_message_readed,
          ed_chat_message_registertime, ed_chat_message_institute_code,
          ed_chat_message_deleted
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, 0)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, 0)`,
       [
         legacyId,
         `HR-CHAT-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
@@ -2806,6 +2887,7 @@ async function sendChatMessage(ctx, req, input) {
         type,
         cleanText(input?.gif, 1000) || null,
         JSON.stringify(protectChatAttachments(attachments)),
+        clientMessageId,
         replyToId,
         ctx.instituteCode,
       ]
@@ -2832,6 +2914,12 @@ async function sendChatMessage(ctx, req, input) {
         fail(422, "HR_CHAT_ATTACHMENT_MISSING", "O anexo enviado não está disponível.");
       }
       const sha256 = crypto.createHash("sha256").update(fs.readFileSync(storagePath)).digest("hex");
+      const withThumbnail = await createChatThumbnail(attachment);
+      Object.assign(attachment, withThumbnail);
+      const scan = await scanAttachment({
+        path: storagePath,
+        mimeType: attachment.mime,
+      });
       const [attachmentResult] = await connection.query(
         `INSERT INTO eduall_hr_chat_attachments (
            ed_hr_chat_attachment_institute_code,
@@ -2846,8 +2934,11 @@ async function sendChatMessage(ctx, req, input) {
            ed_hr_chat_attachment_sha256,
            ed_hr_chat_attachment_width,
            ed_hr_chat_attachment_height,
+           ed_hr_chat_attachment_thumbnail_key,
+           ed_hr_chat_attachment_scan_status,
+           ed_hr_chat_attachment_scan_message,
            ed_hr_chat_attachment_status
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
         [
           ctx.instituteCode, conversationId, result.insertId, ctx.userId,
           cleanText(attachment.id, 64) || null,
@@ -2858,10 +2949,17 @@ async function sendChatMessage(ctx, req, input) {
           sha256,
           Number(attachment.width) || null,
           Number(attachment.height) || null,
+          attachment.thumbnailKey || null,
+          scan.status,
+          scan.message,
         ]
       );
       attachment.databaseId = Number(attachmentResult.insertId);
       attachment.url = `/api/hr/chat/attachments/${attachment.databaseId}`;
+      attachment.thumbnailUrl = attachment.thumbnailKey
+        ? `/api/hr/chat/attachments/${attachment.databaseId}/thumbnail`
+        : null;
+      attachment.scanStatus = scan.status;
     }
     if (attachments.some((attachment) => attachment.databaseId)) {
       await connection.query(

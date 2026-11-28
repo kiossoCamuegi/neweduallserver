@@ -1,0 +1,2 @@
+-- A tabela é preservada no rollback; os novos campos podem ser removidos
+-- manualmente após confirmação de que nenhuma versão anterior os referencia.

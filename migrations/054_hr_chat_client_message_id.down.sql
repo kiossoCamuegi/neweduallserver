@@ -1,0 +1,2 @@
+-- Rollback preserva a coluna e os dados; o índice pode ser removido
+-- manualmente após confirmar que não há produtores a usar o id de cliente.
