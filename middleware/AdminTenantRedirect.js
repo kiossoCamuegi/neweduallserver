@@ -48,7 +48,10 @@ function AdminTenantRedirect(req, res, next) {
   const target = replaceTenantHost(req, lastTenant);
   if (!target) return next();
   const path = removeResourceIds(req.path);
-  return res.redirect(302, `${target}${path}`);
+  return res.redirect(
+    302,
+    `${target}${path}?redirectedFrom=${encodeURIComponent(req.tenant.slug)}`
+  );
 }
 
 module.exports = AdminTenantRedirect;
