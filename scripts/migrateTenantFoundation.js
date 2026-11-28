@@ -117,6 +117,7 @@ async function createBackup(connection) {
     "eduall_institute_domains",
     "eduall_institute_branding",
     "eduall_hr_chat_attachments",
+    "eduall_security_events",
   ]) {
     if (await tableExists(connection, table)) tables.push(table);
   }
@@ -172,6 +173,7 @@ async function migrate(connection) {
   await executeSqlFile(connection, "052_hr_chat_attachments.up.sql");
   await executeSqlFile(connection, "053_hr_chat_attachment_scan.up.sql");
   await executeSqlFile(connection, "054_hr_chat_client_message_id.up.sql");
+  await executeSqlFile(connection, "055_security_events.up.sql");
 
   const [institutes] = await connection.query(
     `SELECT ed_institute_id, ed_institute_code, ed_institute_name,
@@ -243,6 +245,7 @@ async function printPlan(connection) {
       eduall_institute_domains: await tableExists(connection, "eduall_institute_domains"),
       eduall_institute_branding: await tableExists(connection, "eduall_institute_branding"),
       eduall_hr_chat_attachments: await tableExists(connection, "eduall_hr_chat_attachments"),
+      eduall_security_events: await tableExists(connection, "eduall_security_events"),
     },
   }, null, 2));
 }

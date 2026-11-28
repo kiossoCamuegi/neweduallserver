@@ -18,6 +18,7 @@ const CalculateRemainingDays = require("../config/CalculateRemainingDays");
 const ExecuteQuery           = require("../Functions/ExecuteQuery");
 const { resolveRedirectTo, INTERNAL_APPS } = require("./Users");
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
+const { normalizeInstituteCode } = require("../auth/loginTenant");
 const {
   requireUserTenantAccess,
   resolvePortalTenant,
@@ -63,17 +64,6 @@ const SQL_ACCOUNT_AND_LICENCE = `
   LIMIT 1`;
 
 // ─── Helpers ──────────────────────────────────────────────────
-const getValidTenant = (code) => {
-  const isValid = (str) =>
-    typeof str === "string" &&
-    /^[a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?$/.test(str) &&
-    str.length <= 63;
-
-  if (isValid(code)) return code;
-  const slug = String(code || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50);
-  return `tenant-${slug || "default"}`;
-};
-
 const issueAccessToken = (payload) =>
   jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TTL });
 
@@ -178,7 +168,13 @@ const RefreshToken = async (req, res) => {
         return res.status(403).json({ msg: "Acesso bloqueado, por favor renove a sua licença." });
       }
 
-      const cr_institutecode = getValidTenant(currentInstitute);
+      const cr_institutecode = normalizeInstituteCode(currentInstitute);
+      if (!cr_institutecode) {
+        return res.status(403).json({
+          msg: "A sessão não possui uma escola válida.",
+          errorCode: "TENANT_SESSION_MISMATCH",
+        });
+      }
       try {
         await requireUserTenantAccess(row.ed_user_account_id, currentInstitute);
       } catch {

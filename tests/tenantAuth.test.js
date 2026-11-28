@@ -8,13 +8,15 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("login administrativo usa tenant do Host e valida membership", () => {
+test("login usa o código do corpo, depois o Host, e valida membership", () => {
   const source = read("Controllers/Users.js");
   const login = source.slice(source.indexOf("const Login = async"), source.indexOf("const RegisterUserAccount"));
-  assert.match(login, /req\.tenant\.instituteCode/);
+  assert.match(login, /resolveLoginTenant\(req\)/);
+  assert.match(login, /const instituteCode = selectedTenant\.instituteCode/);
   assert.match(login, /requireUserTenantAccess/);
   assert.match(login, /establishAuthenticatedSession/);
-  assert.doesNotMatch(login, /req\.body\.tenant/);
+  assert.match(login, /INVALID_SCHOOL_CREDENTIALS/);
+  assert.doesNotMatch(login, /TENANT_NOT_FOUND/);
 });
 
 test("refresh e socket revalidam o tenant", () => {
@@ -46,8 +48,9 @@ test("login social e refresh vinculam o token ao tenant", () => {
   assert.match(refresh, /requireUserTenantAccess/);
 });
 
-test("rotas administrativas sem subdomínio são rejeitadas no servidor", () => {
+test("rotas autenticadas usam a sessão quando não existe subdomínio", () => {
   const source = read("middleware/VerifyToken.js");
-  assert.match(source, /req\.isAdminRequest && !req\.tenant/);
-  assert.match(source, /ADMIN_SUBDOMAIN_REQUIRED/);
+  assert.doesNotMatch(source, /ADMIN_SUBDOMAIN_REQUIRED/);
+  assert.match(source, /req\.tenantContext = await requireUserTenantAccess/);
+  assert.doesNotMatch(read("app.js"), /app\.use\(AdminTenantRedirect\)/);
 });

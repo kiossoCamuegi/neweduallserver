@@ -1,0 +1,1 @@
+-- A tabela é mantida no rollback para preservar a auditoria.

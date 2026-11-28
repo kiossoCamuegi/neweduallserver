@@ -24,6 +24,8 @@ const {
   resolvePortalTenant,
 } = require("../auth/tenantAccess");
 const { setLastAdminTenant } = require("../auth/adminTenantCookie");
+const { resolveLoginTenant } = require("../auth/loginTenant");
+const { auditSecurityEvent } = require("../services/securityAudit");
 
 require("dotenv").config();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -32,6 +34,7 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const ACCESS_TTL  = process.env.ACCESS_TOKEN_TTL  || "15m";
 const REFRESH_TTL = process.env.REFRESH_TOKEN_TTL || "7d";
 const BCRYPT_ROUNDS = 12;
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("eduall-invalid-password", BCRYPT_ROUNDS);
 const VERIFICATION_CODE_LENGTH = 50;
 const VERIFICATION_EXPIRE_HOURS = 42;
 const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -668,44 +671,64 @@ const buildDashboardMenus = (accessRow) => {
 
 const Login = async (req, res) => {
   try {
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 1: Validar campos obrigatórios
-    // ──────────────────────────────────────────────────────────────────────────
-
     const identifier = (req.body?.ed_user_account_email ?? req.body?.identifier ?? "").trim();
     const password   =  req.body?.ed_user_account_password ?? req.body?.password;
 
     if (!identifier || !password) {
       return res.status(400).json({
-        msg: "Preencha correctamente os campos!",
+        msg: "Preencha corretamente os campos.",
         errorCode: "FIELDS_MISSING"
       });
     }
 
-    if (req.tenantResolution?.status === "not_found") {
-      return res.status(404).json({
-        msg: "Escola não encontrada.",
-        errorCode: "TENANT_NOT_FOUND",
+    const tenantResolution = await resolveLoginTenant(req);
+    const invalidCredentials = async (outcome = "invalid_school_or_credentials") => {
+      await auditSecurityEvent({
+        req,
+        eventType: "LOGIN",
+        outcome,
+        instituteCode: tenantResolution.row?.instituteCode || null,
+        userIdentifier: identifier,
+        metadata: { source: tenantResolution.source },
+      });
+      return res.status(401).json({
+        success: false,
+        error: { code: "INVALID_SCHOOL_CREDENTIALS", params: {} },
+        errorCode: "INVALID_SCHOOL_CREDENTIALS",
+        msg: "Código da escola ou credenciais inválidos.",
+      });
+    };
+
+    if (tenantResolution.availability === "not_found") {
+      await bcrypt.compare(String(password), DUMMY_PASSWORD_HASH);
+      return invalidCredentials("invalid_school");
+    }
+
+    if (tenantResolution.availability === "unavailable") {
+      await auditSecurityEvent({
+        req,
+        eventType: "LOGIN",
+        outcome: "school_unavailable",
+        instituteCode: tenantResolution.row?.instituteCode || null,
+        userIdentifier: identifier,
+        metadata: { source: tenantResolution.source },
+      });
+      return res.status(403).json({
+        success: false,
+        error: { code: "SCHOOL_UNAVAILABLE", params: {} },
+        errorCode: "SCHOOL_UNAVAILABLE",
+        msg: "Escola indisponível, contacte a administração.",
       });
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 2: Detectar tipo de login (email ou username)
-    // ──────────────────────────────────────────────────────────────────────────
+    const selectedTenant = tenantResolution.row;
+    const instituteCode = selectedTenant.instituteCode;
 
     const isEmailLogin = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(identifier);
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 3: LOGIN VIA EMAIL (mantido exactamente como no original)
-    // ──────────────────────────────────────────────────────────────────────────
-
     if (isEmailLogin) {
-
       if (isOriginBlocked(req)) {
-        return res.status(403).json({
-          msg: "Acesso não autorizado!",
-          errorCode: "INVALID_CREDENTIALS"
-        });
+        return invalidCredentials("blocked_origin");
       }
 
       const rows = await ExecuteQuery(res, SQL_EMAIL, [identifier], true, {
@@ -715,37 +738,22 @@ const Login = async (req, res) => {
       });
 
       const user = rows?.[0];
-      if (!user) {
-        return res.status(400).json({
-          msg: "Credenciais inválidas.",
-          errorCode: "INVALID_CREDENTIALS"
-        });
+      const passwordMatch = await bcrypt.compare(
+        String(password),
+        user?.ed_user_account_password || DUMMY_PASSWORD_HASH
+      );
+      if (!user || !user.ed_user_account_password || !passwordMatch) {
+        return invalidCredentials();
       }
 
-      const passwordMatch = user.ed_user_account_password
-        ? await bcrypt.compare(password, user.ed_user_account_password)
-        : false;
-
-      if (!passwordMatch) {
-        return res.status(400).json({
-          msg: "Credenciais invalidas!",
-          errorCode: "INVALID_CREDENTIALS"
-        });
-      }
-
-      let tenant;
+      let tenant = null;
       try {
-        tenant = req.tenant
-          ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
-          : await resolvePortalTenant(user.ed_user_account_id);
+        tenant = await requireUserTenantAccess(user.ed_user_account_id, instituteCode);
       } catch {
         tenant = null;
       }
       if (!tenant) {
-        return res.status(401).json({
-          msg: "Credenciais inválidas.",
-          errorCode: "INVALID_CREDENTIALS",
-        });
+        return invalidCredentials("tenant_membership_denied");
       }
 
       const payload = {
@@ -754,9 +762,9 @@ const Login = async (req, res) => {
         cr_username:       user.ed_user_account_name,
         cr_useremail:      user.ed_user_account_email,
         cr_usertype:       1,
-        tenantId:          tenant.instituteCode,
-        cr_institutecode:  tenant.instituteCode,
-        cr_institutetype:  Number(tenant.instituteType) || 0,
+        tenantId:          instituteCode,
+        cr_institutecode:  instituteCode,
+        cr_institutetype:  Number(tenant.instituteType || selectedTenant.instituteType) || 0,
       };
 
       const { accessToken, refreshToken } = issueTokens(payload);
@@ -780,66 +788,58 @@ const Login = async (req, res) => {
       await establishAuthenticatedSession(req, {
         eduall_user_session_refreshToken: refreshToken,
         eduall_user_session_ID:           payload.cr_usercode,
-        eduall_user_session_curentinstitute: tenant.instituteCode,
-        eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
+        eduall_user_session_curentinstitute: instituteCode,
+        eduall_user_session_curentinstitute_type: payload.cr_institutetype,
         accessToken,
       });
       setRefreshCookie(res, refreshToken);
-      if (req.tenant) setLastAdminTenant(req, res, req.tenant.slug);
+      setLastAdminTenant(req, res, selectedTenant.slug);
+      await auditSecurityEvent({
+        req,
+        eventType: "LOGIN",
+        outcome: "success",
+        instituteCode,
+        userIdentifier: identifier,
+        metadata: { source: tenantResolution.source, loginType: "email" },
+      });
 
       return res.status(200).json({
         accessToken,
         redirectTo: null,
         tenant: {
-          instituteCode: tenant.instituteCode,
-          slug: tenant.slug || req.tenant?.slug || null,
+          instituteCode,
+          slug: selectedTenant.slug || null,
         },
       });
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 4: LOGIN VIA USERNAME
-    // ──────────────────────────────────────────────────────────────────────────
-
-    if (!req.tenant) {
-      return res.status(403).json({
-        msg: "O acesso administrativo exige um subdomínio de escola.",
-        errorCode: "ADMIN_SUBDOMAIN_REQUIRED",
-      });
-    }
-
+    // Login por username, sempre limitado à escola selecionada.
     const username = identifier.toLowerCase();
 
-    const rows = await ExecuteQuery(res, SQL_USERNAME, [username, req.tenant.instituteCode], true, {
+    const rows = await ExecuteQuery(res, SQL_USERNAME, [username, instituteCode], true, {
       db: "eduall_user_accounts",
       type: "select",
       data: req
     });
 
     const u = rows?.[0];
-    if (!u) {
-      return res.status(400).json({
-        msg: "Credenciais inválidas.",
-        errorCode: "INVALID_CREDENTIALS"
-      });
+    const passwordMatch = await bcrypt.compare(
+      String(password),
+      u?.ed_user_account_password || DUMMY_PASSWORD_HASH
+    );
+    if (!u || !u.ed_user_account_password || !passwordMatch) {
+      return invalidCredentials();
     }
 
     try {
-      await requireUserTenantAccess(u.ed_user_account_id, req.tenant.instituteCode);
+      await requireUserTenantAccess(u.ed_user_account_id, instituteCode);
     } catch {
-      return res.status(401).json({
-        msg: "Credenciais inválidas.",
-        errorCode: "INVALID_CREDENTIALS",
-      });
+      return invalidCredentials("tenant_membership_denied");
     }
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 5: LOG VENDUS (Opcional)
-    // ──────────────────────────────────────────────────────────────────────────
 
     try {
       const vendusRows = await ExecuteQuery(null, SQL_VENDUS,
-        [u.ed_system_account_institute_code], true,
+        [instituteCode], true,
         { db: "eduall_institutes", type: "select", data: {} }
       );
 
@@ -874,30 +874,8 @@ const Login = async (req, res) => {
       console.warn("\x1b[33m[Vendus]\x1b[0m Nao foi possivel ler config no login:", vendusErr.message);
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 6: VALIDAÇÕES DE USERNAME
-    // ──────────────────────────────────────────────────────────────────────────
-
-    if (!u.ed_user_account_password) {
-      return res.status(400).json({
-        msg: "Esta conta nao tem senha associada!",
-        errorCode: "NO_PASSWORD"
-      });
-    }
-
-    const passwordMatch = await bcrypt.compare(password, u.ed_user_account_password);
-    if (!passwordMatch) {
-      return res.status(400).json({
-        msg: "Credenciais invalidas!",
-        errorCode: "INVALID_CREDENTIALS"
-      });
-    }
-
     if (u.ed_system_account_status === 1) {
-      return res.status(403).json({
-        msg: "Conta desactivada por um administrador!",
-        errorCode: "ACCOUNT_DEACTIVATED"
-      });
+      return invalidCredentials("account_inactive");
     }
 
     const remainingDays = Math.floor(
@@ -910,14 +888,10 @@ const Login = async (req, res) => {
       });
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 7: BUSCAR ACESSOS + APPS + REDIRECTTO
-    // ──────────────────────────────────────────────────────────────────────────
-
     const { accessRow, apps, appTypes, redirectTo } = await fetchUserAccessAndApps(
       u.ed_system_account_id,
       u.ed_system_account_employee,
-      u.ed_system_account_institute_code
+      instituteCode
     );
 
     // Estrutura de menus combinando dashboard + apps, pronta para o frontend.
@@ -925,11 +899,6 @@ const Login = async (req, res) => {
       dashboard: buildDashboardMenus(accessRow),
       apps,
     };
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 7.1: BUSCAR DADOS DO FUNCIONÁRIO ASSOCIADO À CONTA
-    // ──────────────────────────────────────────────────────────────────────────
-    // SQL_EMPLOYEE já está definido no ficheiro (schema eduall_employees confirmado).
 
     let employee = null;
 
@@ -973,8 +942,6 @@ const Login = async (req, res) => {
       raw: { ...u, ed_user_account_password: undefined },
     };
 
-    const instituteCode = req.tenant.instituteCode;
-
     // fullcode: identificador único combinando instituto + código da conta.
     const fullcode = `${instituteCode}-${u.ed_user_account_code ?? u.ed_user_account_id}`;
 
@@ -994,10 +961,6 @@ const Login = async (req, res) => {
         apps: apps ?? [],
       });
     }
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 8: GERAR TOKENS + SESSÃO
-    // ──────────────────────────────────────────────────────────────────────────
 
     const payload = {
       cr_usercode:       u.ed_user_account_id,
@@ -1031,18 +994,22 @@ const Login = async (req, res) => {
     await establishAuthenticatedSession(req, {
       eduall_user_session_refreshToken:         refreshToken,
       eduall_user_session_username:             u.ed_system_account_name,
-      eduall_user_session_curentinstitute:      u.ed_system_account_institute_code,
+      eduall_user_session_curentinstitute:      instituteCode,
       eduall_user_session_curentinstitute_type: u.ed_institute_type * 1,
       eduall_user_session_ID:                   payload.cr_usercode,
       eduall_user_session_fullcode:              fullcode,
       accessToken,
     });
     setRefreshCookie(res, refreshToken);
-    setLastAdminTenant(req, res, req.tenant.slug);
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // STEP 9: SUCESSO — RETORNAR RESPOSTA (com dados de conta + funcionário)
-    // ──────────────────────────────────────────────────────────────────────────
+    setLastAdminTenant(req, res, selectedTenant.slug);
+    await auditSecurityEvent({
+      req,
+      eventType: "LOGIN",
+      outcome: "success",
+      instituteCode,
+      userIdentifier: identifier,
+      metadata: { source: tenantResolution.source, loginType: "username" },
+    });
 
     return res.status(200).json({
       accessToken,
@@ -1055,7 +1022,7 @@ const Login = async (req, res) => {
       employee,
       tenant: {
         instituteCode,
-        slug: req.tenant.slug,
+        slug: selectedTenant.slug || null,
       },
     });
 

@@ -67,6 +67,26 @@ async function findTenantBySlug(slug) {
   return rows?.[0] || null;
 }
 
+async function findTenantByCode(instituteCode) {
+  if (!instituteCode) return null;
+  const [rows] = await DATABASE.query(
+    `SELECT ed_institute_code AS instituteCode,
+            ed_tenant_slug AS slug,
+            ed_tenant_status AS tenantStatus,
+            ed_branding_version AS brandingVersion,
+            ed_institute_status AS instituteStatus,
+            ed_institute_deleted AS instituteDeleted,
+            ed_institute_name AS displayName,
+            ed_institute_logo AS legacyLogoUrl,
+            ed_logo_urlcloudinary AS cloudinaryLogoUrl
+       FROM eduall_institutes
+      WHERE ed_institute_code = ?
+      LIMIT 1`,
+    [instituteCode]
+  );
+  return rows?.[0] || null;
+}
+
 function parseJson(value, fallback) {
   if (value === null || value === undefined) return fallback;
   if (typeof value === "object") return value;
@@ -170,6 +190,15 @@ async function resolveTenant(req) {
     row = await findTenantBySlug(querySlug);
     source = row ? "query" : "query";
   }
+  if (!row && !querySlug) {
+    const sessionInstituteCode = String(
+      req.session?.user?.eduall_user_session_curentinstitute || ""
+    ).trim();
+    if (sessionInstituteCode) {
+      row = await findTenantByCode(sessionInstituteCode);
+      source = row ? "session" : "session";
+    }
+  }
 
   const rowExists = Boolean(row);
   const inactive = rowExists && (
@@ -261,6 +290,7 @@ async function ResolveTenant(req, _res, next) {
 module.exports = ResolveTenant;
 module.exports.findTenantByHost = findTenantByHost;
 module.exports.findTenantBySlug = findTenantBySlug;
+module.exports.findTenantByCode = findTenantByCode;
 module.exports.clearTenantBrandingCache = clearTenantBrandingCache;
 module.exports.isAdminRequest = isAdminRequest;
 module.exports.loadTenantBranding = loadTenantBranding;

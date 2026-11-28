@@ -26,14 +26,6 @@ const VerifyToken = async (req, res, next) => {
         }
         req.user = decoded;
 
-        if (req.isAdminRequest && !req.tenant) {
-            return res.status(403).json({
-                success: false,
-                code: "ADMIN_SUBDOMAIN_REQUIRED",
-                msg: "O acesso administrativo exige um subdomínio de escola.",
-            });
-        }
-
         const sessionUser = req.session?.user || {};
         const sessionUserId = Number(sessionUser.eduall_user_session_ID);
         const tokenUserId = Number(decoded.cr_usercode);

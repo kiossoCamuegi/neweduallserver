@@ -3,8 +3,21 @@
 const platformBranding = require("../config/platformBranding");
 const { readLastAdminTenant } = require("../auth/adminTenantCookie");
 
+function authenticatedSessionTenant(req) {
+  const user = req.session?.user;
+  if (!user?.eduall_user_session_ID || !user?.eduall_user_session_refreshToken) {
+    return null;
+  }
+  const instituteCode = String(
+    user.eduall_user_session_curentinstitute || ""
+  ).trim();
+  return instituteCode ? { instituteCode } : null;
+}
+
 function publicTenantContext(req, res) {
   const resolution = req.tenantResolution;
+  const sessionTenant = authenticatedSessionTenant(req);
+  const hasRequestCookie = Boolean(req.headers.cookie);
   if (!resolution || resolution.status === "error") {
     res.setHeader("Vary", "Host");
     res.setHeader("Cache-Control", "no-store");
@@ -14,6 +27,8 @@ function publicTenantContext(req, res) {
       errorCode: resolution?.errorCode || "TENANT_RESOLUTION_FAILED",
       branding: platformBranding,
       version: 0,
+      sessionTenant,
+      sessionTenantMismatch: false,
     });
   }
   if (resolution.status === "not_found") {
@@ -24,6 +39,8 @@ function publicTenantContext(req, res) {
       status: "not_found",
       branding: platformBranding,
       version: 0,
+      sessionTenant,
+      sessionTenantMismatch: false,
     });
   }
   if (resolution.status === "inactive") {
@@ -34,14 +51,29 @@ function publicTenantContext(req, res) {
       status: "inactive",
       branding: platformBranding,
       version: 0,
+      sessionTenant,
+      sessionTenantMismatch: Boolean(
+        sessionTenant
+        && resolution.tenant
+        && sessionTenant.instituteCode !== resolution.tenant.instituteCode
+      ),
     });
   }
 
-  const etag = `"tenant-${resolution.tenant?.instituteCode || "platform"}-${resolution.brandingVersion}"`;
-  res.setHeader("ETag", etag);
-  res.setHeader("Vary", "Host");
-  res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
-  if (req.headers["if-none-match"] === etag) return res.status(304).end();
+  const etag = [
+    "tenant",
+    resolution.tenant?.instituteCode || "platform",
+    resolution.brandingVersion,
+    sessionTenant?.instituteCode || "anonymous",
+    req.session?.user?.eduall_user_session_ID || "0",
+  ].join("-");
+  res.setHeader("ETag", `"${etag}"`);
+  res.setHeader("Vary", hasRequestCookie ? "Host, Cookie" : "Host");
+  res.setHeader(
+    "Cache-Control",
+    hasRequestCookie ? "private, no-store" : "public, max-age=60, must-revalidate"
+  );
+  if (req.headers["if-none-match"] === `"${etag}"`) return res.status(304).end();
 
   return res.json({
     found: Boolean(resolution.tenant),
@@ -55,6 +87,12 @@ function publicTenantContext(req, res) {
       : null,
     branding: resolution.branding,
     version: resolution.brandingVersion,
+    sessionTenant,
+    sessionTenantMismatch: Boolean(
+      sessionTenant
+      && resolution.tenant
+      && sessionTenant.instituteCode !== resolution.tenant.instituteCode
+    ),
     adminHint: readLastAdminTenant(req),
   });
 }

@@ -249,6 +249,21 @@ const dbConfig = require("./config/DatabaseCredentials");
        });
      });
    });
+  const PublicSchoolBranding = safeRequire(
+    "./Controllers/PublicSchoolBranding",
+    "Controllers/PublicSchoolBranding"
+  );
+  const { publicBrandingLimiter } = safeRequire(
+    "./middleware/PublicAuthRateLimit",
+    "middleware/PublicAuthRateLimit"
+  ) || {};
+  if (PublicSchoolBranding?.getPublicSchoolBranding && publicBrandingLimiter) {
+    app.get(
+      ["/public/school-branding", "/api/public/school-branding"],
+      publicBrandingLimiter,
+      PublicSchoolBranding.getPublicSchoolBranding
+    );
+  }
    if (ResolveTenant) app.use(ResolveTenant);
    app.use((req, res, next) => {
      if (req.tenantResolution?.status !== "error") return next();
@@ -259,9 +274,6 @@ const dbConfig = require("./config/DatabaseCredentials");
        requestId: req.requestId,
      });
    });
-   const AdminTenantRedirect = safeRequire("./middleware/AdminTenantRedirect", "middleware/AdminTenantRedirect");
-   if (AdminTenantRedirect) app.use(AdminTenantRedirect);
-
    const tenantContextController = safeRequire("./Controllers/TenantContext", "Controllers/TenantContext");
    if (tenantContextController?.publicTenantContext) {
      app.get("/api/public/tenant-context", tenantContextController.publicTenantContext);

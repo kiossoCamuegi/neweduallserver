@@ -61,12 +61,13 @@ function cookieHeader(response) {
   return response.cookies.map((value) => value.split(";")[0]).join("; ");
 }
 
-async function login(host, username) {
+async function login(host, username, instituteCode = null) {
   const response = await request({
     host,
     path: "/login",
     method: "POST",
     body: {
+      ...(instituteCode ? { instituteCode } : {}),
       ed_user_account_email: username,
       ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
     },
@@ -78,12 +79,13 @@ async function login(host, username) {
   return cookieHeader(response);
 }
 
-async function loginEmail(host, email) {
+async function loginEmail(host, email, instituteCode) {
   const response = await request({
     host,
     path: "/login",
     method: "POST",
     body: {
+      instituteCode,
       ed_user_account_email: email,
       ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
     },
@@ -100,12 +102,90 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   });
   assert.equal(root.status, 200);
   assert.equal(root.json.status, "root");
+  assert.match(root.headers["cache-control"], /^public/);
 
   const unknown = await request({
     host: "escola-inexistente.localhost:3000",
     path: "/api/public/tenant-context",
   });
   assert.equal(unknown.status, 404);
+
+  const publicBranding = await request({
+    host: "localhost:3000",
+    path: "/api/public/school-branding?code=DEV-ESCOLA-A",
+  });
+  assert.equal(publicBranding.status, 200);
+  assert.equal(publicBranding.json.found, true);
+  assert.match(publicBranding.json.branding.primaryColor, /^#[0-9a-f]{6}$/i);
+  assert.equal(Object.hasOwn(publicBranding.json, "instituteCode"), false);
+
+  const neutralBranding = await request({
+    host: "escola-inexistente.localhost:3000",
+    path: "/api/public/school-branding?code=CODIGO-QUE-NAO-EXISTE",
+  });
+  assert.equal(neutralBranding.status, 200);
+  assert.equal(neutralBranding.json.found, false);
+  assert.equal(neutralBranding.json.status, "neutral");
+
+  const rateLimitCode = `RATE-BRANDING-${Date.now()}`;
+  let brandingRateLimited = false;
+  for (let attempt = 0; attempt < 61; attempt += 1) {
+    const response = await request({
+      host: "localhost:3000",
+      path: `/api/public/school-branding?code=${rateLimitCode}`,
+    });
+    if (response.status === 429) {
+      brandingRateLimited = true;
+      break;
+    }
+  }
+  assert.equal(brandingRateLimited, true);
+
+  const loginRateCode = `RATE-LOGIN-${Date.now()}`;
+  let loginRateLimited = false;
+  for (let attempt = 0; attempt < 26; attempt += 1) {
+    const response = await request({
+      host: "localhost:3000",
+      path: "/login",
+      method: "POST",
+      body: {
+        instituteCode: loginRateCode,
+        ed_user_account_email: "escola-a-admin",
+        ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      },
+    });
+    if (response.status === 429) {
+      loginRateLimited = true;
+      break;
+    }
+  }
+  assert.equal(loginRateLimited, true);
+
+  const invalidCode = await request({
+    host: "localhost:3000",
+    path: "/login",
+    method: "POST",
+    body: {
+      instituteCode: "CODIGO-QUE-NAO-EXISTE",
+      ed_user_account_email: "escola-a-admin",
+      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+    },
+  });
+  const wrongPassword = await request({
+    host: "localhost:3000",
+    path: "/login",
+    method: "POST",
+    body: {
+      instituteCode: "DEV-ESCOLA-A",
+      ed_user_account_email: "escola-a-admin",
+      ed_user_account_password: "credencial-incorreta",
+    },
+  });
+  assert.equal(invalidCode.status, 401);
+  assert.equal(wrongPassword.status, 401);
+  assert.equal(invalidCode.json.errorCode, "INVALID_SCHOOL_CREDENTIALS");
+  assert.equal(wrongPassword.json.errorCode, "INVALID_SCHOOL_CREDENTIALS");
+  assert.equal(invalidCode.json.msg, wrongPassword.json.msg);
 
   const contextA = await request({
     host: hostA,
@@ -117,18 +197,53 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   });
   assert.equal(contextA.json.tenant.slug, "escola-a");
   assert.equal(contextB.json.tenant.slug, "escola-b");
+  assert.equal(
+    contextA.json.branding.primaryColor,
+    publicBranding.json.branding.primaryColor
+  );
   assert.notEqual(contextA.json.branding.primaryColor, contextB.json.branding.primaryColor);
 
   const cookieA = await login(hostA, "escola-a-admin");
   const cookieB = await login(hostB, "escola-b-admin");
+  const unknownHostCookie = await login(
+    "escola-inexistente.localhost:3000",
+    "escola-a-admin",
+    "DEV-ESCOLA-A"
+  );
+  assert.ok(unknownHostCookie);
+  const sessionContext = await request({
+    host: "localhost:3000",
+    path: "/api/public/tenant-context",
+    cookie: cookieA,
+  });
+  assert.equal(sessionContext.status, 200);
+  assert.match(sessionContext.headers["cache-control"], /private, no-store/);
+  assert.match(sessionContext.headers.vary, /Cookie/);
   const teacherCookie = await loginEmail(
     "localhost:3000",
-    "teacher@escola-a.test"
+    "teacher@escola-a.test",
+    "DEV-ESCOLA-A"
   );
   const studentCookie = await loginEmail(
     "localhost:3000",
-    "student@escola-a.test"
+    "student@escola-a.test",
+    "DEV-ESCOLA-A"
   );
+
+  const rootedToken = await request({
+    host: "localhost:3000",
+    path: "/token",
+    cookie: cookieA,
+  });
+  assert.equal(rootedToken.status, 200, rootedToken.text);
+  assert.equal(rootedToken.json.cr_institutecode, "DEV-ESCOLA-A");
+  const tokenBodyCannotSwitch = await request({
+    host: "localhost:3000",
+    path: "/token?instituteCode=DEV-ESCOLA-B",
+    cookie: cookieA,
+  });
+  assert.equal(tokenBodyCannotSwitch.status, 200, tokenBodyCannotSwitch.text);
+  assert.equal(tokenBodyCannotSwitch.json.cr_institutecode, "DEV-ESCOLA-A");
 
   const brandingA = await request({
     host: hostA,
@@ -374,6 +489,24 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     });
     assert.equal(inactive.status, 403);
     assert.equal(inactive.json.status, "inactive");
+    const inactiveLogin = await request({
+      host: "localhost:3000",
+      path: "/login",
+      method: "POST",
+      body: {
+        instituteCode: "DEV-ESCOLA-B",
+        ed_user_account_email: "escola-b-admin",
+        ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      },
+    });
+    assert.equal(inactiveLogin.status, 403);
+    assert.equal(inactiveLogin.json.errorCode, "SCHOOL_UNAVAILABLE");
+    const inactiveBranding = await request({
+      host: "localhost:3000",
+      path: "/api/public/school-branding?code=DEV-ESCOLA-B",
+    });
+    assert.equal(inactiveBranding.status, 200);
+    assert.equal(inactiveBranding.json.found, false);
     await dbState.query(
       "UPDATE eduall_institutes SET ed_tenant_status = 'active' WHERE ed_tenant_slug = 'escola-b'"
     );
@@ -385,6 +518,19 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     });
     assert.equal(unavailable.status, 503);
     assert.equal(unavailable.json.code, "TENANT_RESOLUTION_FAILED");
+    await dbState.query(
+      "RENAME TABLE eduall_institute_domains_test_missing TO eduall_institute_domains"
+    );
+
+    await dbState.query(
+      "RENAME TABLE eduall_institute_branding TO eduall_institute_branding_test_missing"
+    );
+    const brandingUnavailable = await request({
+      host: "localhost:3000",
+      path: "/api/public/school-branding?code=DEV-ESCOLA-A",
+    });
+    assert.equal(brandingUnavailable.status, 503);
+    assert.equal(brandingUnavailable.json.errorCode, "SERVICE_UNAVAILABLE");
   } finally {
     await dbState.query(
       "UPDATE eduall_institutes SET ed_tenant_status = 'active' WHERE ed_tenant_slug = 'escola-b'"
@@ -397,6 +543,16 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     if (Number(missing[0]?.total) > 0) {
       await dbState.query(
         "RENAME TABLE eduall_institute_domains_test_missing TO eduall_institute_domains"
+      );
+    }
+    const [missingBranding] = await dbState.query(
+      `SELECT COUNT(*) AS total FROM INFORMATION_SCHEMA.TABLES
+        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'eduall_institute_branding_test_missing'`,
+      [process.env.DB_NAME]
+    );
+    if (Number(missingBranding[0]?.total) > 0) {
+      await dbState.query(
+        "RENAME TABLE eduall_institute_branding_test_missing TO eduall_institute_branding"
       );
     }
     await dbState.end();

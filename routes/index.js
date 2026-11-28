@@ -22,6 +22,10 @@ const { CheckExistentEmail, getSingleUserData, GetUserAccounAccess, getUsers, Lo
      UpdateUserAccountWhileLoggedin,
      ResetUserPasswordWhileLoggedin,   GoogleAuth} = require("../Controllers/Users");
 const VerifyToken  = require("../middleware/VerifyToken"); 
+const {
+  loginIpLimiter,
+  loginCodeLimiter,
+} = require("../middleware/PublicAuthRateLimit");
 const { ClassDelete, ClassUpdate, GetClass, GetSingleClass, RegisterClass, GetClassInformation, GetClassOfExams, UpdateAllClassesTransport, ConfirmClassWizard, PreviewClassWizard, ConfirmAiClassModelsSelection, SuggestClassModelsAI } = require("../Controllers/Class");
 const { CourseDelete, CourseUpdate, GetCourse, GetsingleCourse, RegisterCourse } = require("../Controllers/Courses");
 const { AcademicyearDelete, AcademicyearUpdate, GetAcademicYear, GetSingleAcademicYear, RegisterAcademicYear } = require("../Controllers/AcademicYear");
@@ -501,7 +505,7 @@ router.delete('/filemanager/delete',             VerifyToken, DeleteItems);
   
 // Rotas POST, PUT, DELETE (sem cache)
 router.post('/eduallusersaccountsignup/post', RegisterUserAccount);
-router.post('/login', Login);
+router.post('/login', loginIpLimiter, loginCodeLimiter, Login);
 router.post('/google-auth', GoogleAuth);
 router.post('/eduallpasswordupdate', UpdateUserPassword);
 router.put('/eduallchnagecurrentuserpassword/update', VerifyToken, ResetUserPasswordWhileLoggedin);
