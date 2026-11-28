@@ -3,6 +3,7 @@
  const http = require("http");
  const path = require("path");
  const fs   = require("fs");
+ const crypto = require("crypto");
 const dbConfig = require("./config/DatabaseCredentials");
  
  const BOOT_ERRORS = [];
@@ -62,6 +63,7 @@ const dbConfig = require("./config/DatabaseCredentials");
    const dotenv          = safeRequire("dotenv",                "dotenv");
    const cloudinaryPkg   = safeRequire("cloudinary",            "cloudinary");
    const socketIoPkg     = safeRequire("socket.io",             "socket.io");
+ const { buildCorsPolicy } = safeRequire("./config/corsOrigins", "config/corsOrigins") || {};
  
    // Se express não carregou não há nada a fazer — o emergencyServer já responde
    if (!express) {
@@ -85,9 +87,17 @@ const dbConfig = require("./config/DatabaseCredentials");
    const cloudinary = cloudinaryPkg?.v2 ?? null;
    const SocketServer = socketIoPkg?.Server ?? null;
  
-   const mainUrl        = process.env.APP_CLIENT_URL || "";
    const expiryDate     = 1000 * 60 * 60 * 24 * 31;
-   const allowedOrigins = [mainUrl].filter(Boolean);
+   const corsPolicy     = buildCorsPolicy ? buildCorsPolicy() : { isAllowedOrigin: () => false, exactOrigins: [] };
+   const isProduction   = process.env.NODE_ENV === "production";
+
+   if (isProduction && !String(process.env.SESSION_SECRET || "").trim()) {
+     console.error("[BOOT FATAL] SESSION_SECRET é obrigatório em produção.");
+     emergencyServer.close(() => process.exit(1));
+     return;
+   }
+   const sessionSecret = String(process.env.SESSION_SECRET || "").trim()
+     || crypto.randomBytes(48).toString("hex");
  
    const app = express();
    app.set("trust proxy", 1);
@@ -105,8 +115,7 @@ const dbConfig = require("./config/DatabaseCredentials");
      try {
        app.use(cors({
          origin: (origin, cb) => {
-           if (!origin) return cb(null, true);
-           if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return cb(null, true);
+           if (corsPolicy.isAllowedOrigin(origin)) return cb(null, true);
            return cb(new Error("Not allowed by CORS"));
          },
          credentials: true,
@@ -168,11 +177,17 @@ const dbConfig = require("./config/DatabaseCredentials");
        const sessionStore = new MySQLStore({ expiration: expiryDate, clearExpired: true, checkExpirationInterval: 15 * 60 * 1000 }, pool);
        if (cookieParser) app.use(cookieParser());
        sessionMiddleware = session({
-         secret: process.env.SESSION_SECRET || "troque-este-segredo",
+         secret: sessionSecret,
          resave: false,
-         saveUninitialized: true,
+         saveUninitialized: false,
          store: sessionStore,
-         cookie: { httpOnly: true, maxAge: expiryDate, secure: false, sameSite: "lax" },
+         proxy: isProduction,
+         cookie: {
+           httpOnly: true,
+           maxAge: expiryDate,
+           secure: isProduction,
+           sameSite: "lax",
+         },
        });
        app.use(sessionMiddleware);
      } catch(e) { BOOT_ERRORS.push({ label:"session/store", error: e.message }); }
@@ -180,20 +195,37 @@ const dbConfig = require("./config/DatabaseCredentials");
  
    if (passport) { try { app.use(passport.initialize()); } catch(e) { BOOT_ERRORS.push({ label:"passport", error: e.message }); } }
  
-   // Estáticos
-   app.use("/public", express.static("public"));
+   // Estáticos. Branding é público; conteúdo operacional exige sessão.
    const IMAGES_DIR = path.resolve(__dirname, "images");
    const ASSETS_DIR = path.resolve(__dirname, "assets");
    const VIDEOS_DIR = path.resolve(__dirname, "videos");
+   const VerifyToken = safeRequire("./middleware/VerifyToken", "middleware/VerifyToken");
+   const publicImageDirs = new Set([
+     "logos",
+     "pagescovers",
+     "pageslogos",
+     "institute_covers",
+     "card-assets",
+   ]);
    const staticOpts = { etag: true, lastModified: true, maxAge: "30d", immutable: true };
-   const staticCors = cors ? cors({ origin: allowedOrigins.length ? allowedOrigins : true, credentials: true, methods: ["GET","OPTIONS"] }) : (_, __, n) => n();
-   app.use("/assets", staticCors, express.static(ASSETS_DIR, staticOpts));
-   app.use("/videos", staticCors, express.static(VIDEOS_DIR, staticOpts));
+   const privateStaticOpts = { etag: true, lastModified: true, maxAge: "1h" };
+   const staticCors = cors ? cors({
+     origin: (origin, cb) => corsPolicy.isAllowedOrigin(origin) ? cb(null, true) : cb(new Error("Not allowed by CORS")),
+     credentials: true,
+     methods: ["GET","OPTIONS"],
+   }) : (_, __, n) => n();
+   app.use("/assets", staticCors, VerifyToken, express.static(ASSETS_DIR, privateStaticOpts));
+   app.use("/videos", staticCors, VerifyToken, express.static(VIDEOS_DIR, privateStaticOpts));
    app.use("/images", staticCors, (req, res, next) => {
-     res.setHeader("Access-Control-Allow-Origin", allowedOrigins.length ? allowedOrigins[0] : "*");
-     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-     next();
-   }, express.static(IMAGES_DIR, staticOpts));
+     const firstSegment = String(req.path || "").split("/").filter(Boolean)[0] || "";
+     if (publicImageDirs.has(firstSegment)) {
+       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+       return express.static(IMAGES_DIR, staticOpts)(req, res, next);
+     }
+
+     res.setHeader("Cache-Control", "private, max-age=3600");
+     return VerifyToken(req, res, () => express.static(IMAGES_DIR, privateStaticOpts)(req, res, next));
+   });
  
    // Cloudinary
    if (cloudinary) {
@@ -203,41 +235,6 @@ const dbConfig = require("./config/DatabaseCredentials");
    }
  
    // ===== Rotas =====
-   app.get("/debug/images", (_req, res) => {
-     try {
-       const exists = fs.existsSync(IMAGES_DIR);
-       res.json({ imagesDir: IMAGES_DIR, exists, sampleFiles: exists ? fs.readdirSync(IMAGES_DIR).slice(0, 50) : [] });
-     } catch(e) { res.status(500).json({ error: e.message }); }
-   });
- 
-   app.get("/hits", (req, res) => res.json({
-     cloud_name: process.env.CLOUDINARY_NAME || null,
-     key_set: Boolean(process.env.CLOUDINARY_KEY),
-     secret_set: Boolean(process.env.CLOUDINARY_SECRET),
-   }));
- 
-   app.post("/hits", (req, res) => {
-     if (req.session) req.session.hits = { email: req.body?.email, password: req.body?.password };
-     res.json({ ok: true });
-   });
- 
-   app.get("/views", async (req, res) => {
-     try {
-       if (!req.session) return res.json({ error: "sem sessão" });
-       if (!req.session.views) req.session.views = 0;
-       req.session.views++;
-       if (!cloudinary) return res.json({ views: req.session.views, error: "cloudinary não carregado" });
-       const result = await cloudinary.uploader.upload("https://i.postimg.cc/bYCSJ7w8/eduall-logo.png", { folder: "eduall" });
-       res.json({ views: req.session.views, cloudinaryUrl: result.secure_url });
-     } catch(e) { res.json({ views: req.session?.views || 0, error: e.message }); }
-   });
- 
-   app.get("/testdb", async (req, res) => {
-     if (!promisePool) return res.status(500).json({ error: "pool não inicializado" });
-     try { res.send(await ExecuteQuery(res, "SELECT DATABASE() AS db")); }
-     catch(e) { res.status(500).json({ error: e.message }); }
-   });
- 
    // ================== /debug/routes — lista todas as rotas registadas ==================
    app.get("/debug/routes", (req, res) => {
      if (req.query.token !== process.env.DEBUG_TOKEN) return res.status(403).send("Forbidden");
@@ -284,7 +281,7 @@ const dbConfig = require("./config/DatabaseCredentials");
    });
  
    app.get("/admin/logs", (req, res) => {
-     if (req.query.token !== process.env.DEBUG_TOKEN) return res.status(403).send("Forbidden");
+     if (!process.env.DEBUG_TOKEN || req.query.token !== process.env.DEBUG_TOKEN) return res.status(403).send("Forbidden");
      const logPath = path.join(__dirname, "logs", "app.log");
      const content = fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "Sem logs.";
      const lines = content.trim().split("\n").slice(-200);
@@ -377,11 +374,8 @@ const dbConfig = require("./config/DatabaseCredentials");
  <tbody>${rows}</tbody></table>
  <div class="links">
    <a href="/health">/health</a>
-   <a href="/testdb">/testdb</a>
-   <a href="/hits">/hits</a>
-   <a href="/debug/images">/debug/images</a>
-   <a href="/admin/logs?token=${process.env.DEBUG_TOKEN||""}">/admin/logs</a>
-   <a href="/debug/routes?token=${process.env.DEBUG_TOKEN||""}">/debug/routes</a>
+   ${!isProduction && process.env.DEBUG_TOKEN ? `<a href="/admin/logs?token=${process.env.DEBUG_TOKEN}">/admin/logs</a>
+   <a href="/debug/routes?token=${process.env.DEBUG_TOKEN}">/debug/routes</a>` : ""}
  </div>
  </body></html>`);
    });
@@ -418,7 +412,12 @@ const dbConfig = require("./config/DatabaseCredentials");
        emergencyServer.removeAllListeners("request");
        emergencyServer.on("request", app);
        io = new SocketServer(emergencyServer, {
-         cors: { origin: allowedOrigins.length ? allowedOrigins : true, credentials: true },
+         cors: {
+           origin: (origin, cb) => corsPolicy.isAllowedOrigin(origin)
+             ? cb(null, true)
+             : cb(new Error("Not allowed by CORS")),
+           credentials: true,
+         },
          transports: ["polling", "websocket"],
        });
        app.set("io", io);

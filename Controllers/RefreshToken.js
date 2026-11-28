@@ -134,7 +134,7 @@ const fetchUserAccessAndApps = async (accountId, employeeId, instituteCode, dedi
 const RefreshToken = async (req, res) => {
   try {
     if (!req.session?.user) {
-      return res.status(200).json({ data: null, sessions: req.session });
+      return res.status(200).json({ data: null });
     }
 
     const {

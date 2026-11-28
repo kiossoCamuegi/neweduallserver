@@ -1,35 +1,71 @@
 const {LocalStorage} =  require('node-localstorage');
 var localStorage = new LocalStorage('./scratch'); 
 const { DATABASE } = require("../config/Database");
+const { requireUserTenantAccess } = require("../auth/tenantAccess");
+const { RegisterAuditAction } = require("./Auditory");
 
 
 const UpdateCurrentUserInstitute = async (req, res) => {
   try {
     const { CODE } = req.params;
+    const userId = Number(
+      req.session?.user?.eduall_user_session_ID ||
+      req.user?.cr_usercode
+    );
 
     if (!CODE) {
       return res.status(400).json({ error: "CODE is required" });
     }
- 
-    if (!req.session.user) {
-      req.session.user = {};
-    }
- 
-    req.session.user.eduall_user_session_curentinstitute = CODE; 
-    req.session.save((err) => {
+
+    const access = await requireUserTenantAccess(userId, CODE);
+    const previousInstitute = req.session?.user?.eduall_user_session_curentinstitute;
+    const previousSession = { ...(req.session.user || {}) };
+
+    req.session.regenerate((err) => {
       if (err) {
-        console.error(" Error saving session:", err);
-        return res.status(500).json({ error: "Failed to save session" });
+        console.error("Error regenerating session:", err);
+        return res.status(500).json({ error: "Não foi possível renovar a sessão." });
       }
 
+      req.session.user = {
+        ...previousSession,
+        eduall_user_session_ID: access.userId,
+        eduall_user_session_curentinstitute: access.instituteCode,
+        eduall_user_session_curentinstitute_type: Number(access.instituteType) || 0,
+      };
 
+      req.session.save(async (saveError) => {
+        if (saveError) {
+          console.error("Error saving switched session:", saveError);
+          return res.status(500).json({ error: "Não foi possível guardar a sessão." });
+        }
 
-      console.log("NOVA ESCOLA = ", req.session.user.eduall_user_session_curentinstitute)
-      res.status(200).json({ message: "ok", CODE });
+        try {
+          await RegisterAuditAction({
+            session: req.session,
+            res,
+            req,
+            action: 2,
+            form: "Sessão",
+            description: `Alterou a escola ativa de ${previousInstitute || "(nenhuma)"} para ${access.instituteCode}`,
+          });
+        } catch (auditError) {
+          console.error("[UpdateCurrentUserInstitute] audit failed:", auditError.message);
+        }
+
+        return res.status(200).json({
+          message: "ok",
+          instituteCode: access.instituteCode,
+          sessionRegenerated: true,
+        });
+      });
     });
   } catch (error) {
-    console.error(" Server error:", error);
-    res.status(500).json({ error: "Internal server error" });
+    if (error.status === 403) {
+      return res.status(403).json({ error: error.message, code: error.code });
+    }
+    console.error("Server error:", error);
+    return res.status(500).json({ error: "Internal server error" });
   }
 };
   

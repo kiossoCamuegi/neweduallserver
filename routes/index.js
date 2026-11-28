@@ -74,6 +74,7 @@ const { GetQuarterlyNotes, GetsingleQuarterlyNote, GetsingleQuarterlyNotebYQrtSu
 const { GetSingleInstitute, InstituteUpdate, uploadInstituteLogo, GetSingleInstituteByCode, GetCurrentInstituteByCode, GetCurentLicence, GetInstitutes, EduallSearchInstitutes, RegisterInstitute, GetAllRegisteredInstitutes } = require("../Controllers/Institutes");
 const { FineDelete, FineUpdate, GetFines, GetSingleFine, GetSingleFineByService, RegisterFine } = require("../Controllers/Fines");
 const RefreshToken = require("../Controllers/RefreshToken");
+const { clearRefreshCookie } = require("../auth/sessionTokens");
 const { GetJobTitles, GetSingleJobTitle } = require("../Controllers/JobTitles");
 const { GetSingleTeacherSubject, GetTeacherSubjects, RegisterTeacherSubject, TeacherSubjectDelete, GetSingleTeacherSubjectById, GetTeacherSubjectsData, UpdateTeacherSubject } = require("../Controllers/TeacherSubject");
 const { GetStudentAttendance, GetStudentAttendanceByTeacher, GetStudentAttendanceByTeacherAndClassSub, GetSingleStudentAttendance, GetAllStudentAttendance, RegisterStudentAttendance, StudentAttendanceDelete, StudentAttendanceUpdate, CheckExistentSingleStudentAttendance, GetStudentAttendanceByClassSubStuQrt } = require("../Controllers/StudentAttendance");
@@ -524,9 +525,8 @@ router.post('/eduallinstituteuseraccountregister/post', RegisterInstituteUserAcc
 router.delete('/logout', (req, res, next) => {
   req.session.destroy((err) => {
     if (err) return res.status(500).json({ msg: "Error during logout." });
-    res.clearCookie("connect.sid");
-
-    console.log("user session = ", req.session?.user);
+    res.clearCookie("connect.sid", { path: "/" });
+    clearRefreshCookie(res);
     return res.json({ msg: "Logged out successfully." });
   });
 });
@@ -1982,7 +1982,7 @@ router.post('/eduallreports/bulletin-annual', VerifyToken, GenerateAnnualBulleti
 // ===== SESSION =====
 /////////////////////////
 
-router.get('/session', (req, res) => {
+router.get('/session', VerifyToken, (req, res) => {
   res.status(200).json(req.session.user || {});
 });
 

@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node --max-old-space-size=4096 app.js",
     "test:hr": "node --test tests/hrWorkspace.test.js tests/hrRules.test.js",
+    "test:security": "node --test tests/securityPhase0.test.js",
     "check:hr": "node scripts/check-hr-routes.js"
   },
   "dependencies": {

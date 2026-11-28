@@ -18,6 +18,7 @@ const { MailOptions }          = require("../Functions/MailOptions");
 const { OAuth2Client }         = require("google-auth-library");
 const { decrypt } = require("../Functions/VENDUS");
 const { safeDecrypt } = require("../Functions/VENDUS");
+const { setRefreshCookie } = require("../auth/sessionTokens");
 
 require("dotenv").config();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -222,12 +223,11 @@ const createSessionAndRespond = async (user, req, res, msg) => {
     eduall_user_session_ID: payload.cr_usercode,
     accessToken,
   });
+  setRefreshCookie(res, refreshToken);
 
   return res.status(200).json({
     msg,
     accessToken,
-    refreshToken,
-    extra: req.session.user,
     requestData: {
       email:   user.ed_user_account_email,
       name:    user.ed_user_account_name,
@@ -712,6 +712,7 @@ const Login = async (req, res) => {
         eduall_user_session_ID:           payload.cr_usercode,
         accessToken,
       });
+      setRefreshCookie(res, refreshToken);
 
       return res.status(200).json({
         accessToken,
@@ -942,6 +943,7 @@ const Login = async (req, res) => {
       eduall_user_session_fullcode:              fullcode,
       accessToken,
     });
+    setRefreshCookie(res, refreshToken);
 
     // ──────────────────────────────────────────────────────────────────────────
     // STEP 9: SUCESSO — RETORNAR RESPOSTA (com dados de conta + funcionário)
@@ -949,7 +951,6 @@ const Login = async (req, res) => {
 
     return res.status(200).json({
       accessToken,
-      sessions:    req.session,
       redirectTo,
       apps,
       menus,
@@ -1689,39 +1690,70 @@ const resolveRedirectTo = (accessRow, appTypes) => {
  */
 const GetUserAccounAccess = async (req, res) => {
   try {
-    // cr_username_id no JWT = ed_system_account_id (número inteiro)
-    const accountId     = req.params.ID;
+    const userId = Number(
+      req.user?.cr_usercode ||
+      req.session?.user?.eduall_user_session_ID
+    );
     const instituteCode = req.session?.user?.eduall_user_session_curentinstitute;
- 
-    // ── 1. Buscar a conta de dashboard pelo ed_system_account_id ─────────────
+    const sessionUsername = req.session?.user?.eduall_user_session_username || null;
+
+    if (!userId || !instituteCode) {
+      return res.status(401).json({
+        success: false,
+        code: "SESSION_SCOPE_REQUIRED",
+        msg: "A sessão não possui um contexto de escola válido.",
+      });
+    }
+
     const accountRows = await ExecuteQuery(
       res,
-      `SELECT
-         sa.ed_system_account_id,
-         sa.ed_system_account_employee,
-         sa.ed_system_account_userid
-       FROM eduall_system_accounts sa
-       WHERE sa.ed_system_account_id             = ?
-         AND sa.ed_system_account_institute_code = ?
-         AND sa.ed_system_account_app_type IS NULL
-         AND sa.ed_system_account_deleted        = 0
-       LIMIT 1`,
+      `SELECT sa.ed_system_account_id
+         FROM eduall_system_accounts sa
+         INNER JOIN eduall_institutes i
+           ON i.ed_institute_code = sa.ed_system_account_institute_code
+          AND i.ed_institute_deleted = 0
+          AND i.ed_institute_status = 1
+        WHERE sa.ed_system_account_userid = ?
+          AND sa.ed_system_account_institute_code = ?
+          AND sa.ed_system_account_app_type IS NULL
+          AND sa.ed_system_account_deleted = 0
+          AND (? IS NULL OR sa.ed_system_account_name = ?)
+        LIMIT 1`,
+      [userId, instituteCode, sessionUsername, sessionUsername],
+      true,
+      { db: "eduall_system_accounts", type: "select", data: req }
+    );
+
+    const accountId = accountRows?.[0]?.ed_system_account_id;
+    if (!accountId) {
+      return res.status(403).json({
+        success: false,
+        code: "TENANT_ACCOUNT_REQUIRED",
+        msg: "Não existe uma conta administrativa válida para esta escola.",
+      });
+    }
+ 
+    const employeeRows = await ExecuteQuery(
+      res,
+      `SELECT ed_system_account_employee
+         FROM eduall_system_accounts
+        WHERE ed_system_account_id = ?
+          AND ed_system_account_institute_code = ?
+          AND ed_system_account_deleted = 0
+        LIMIT 1`,
       [accountId, instituteCode],
       true,
       { db: "eduall_system_accounts", type: "select", data: req }
     );
- 
-    const account    = accountRows?.[0];
-    const accId      = account?.ed_system_account_id  ?? accountId; // fallback ao ID passado
-    const employeeId = account?.ed_system_account_employee ?? null;
+    const employeeId = employeeRows?.[0]?.ed_system_account_employee ?? null;
  
     // ── 2. Buscar acessos de dashboard directamente pelo accountId ────────────
     let accessRow = null;
-    if (accId) {
+    if (accountId) {
       const accessRows = await ExecuteQuery(
         res,
         `SELECT * FROM eduall_user_access WHERE ed_user_access_usercode = ?`,
-        [accId],
+        [accountId],
         true,
         { db: "eduall_user_access", type: "select", data: req }
       );

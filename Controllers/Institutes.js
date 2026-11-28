@@ -23,9 +23,9 @@ const DEFAULT_ENROLLMENT_MODEL =
     : (ENROLLMENT_MODEL_VALUES[0] || "padrao");
 
 cloudinary.config({
-  cloud_name:"dqkcchd89",
-  api_key:"12567722655778",
-  api_secret:"Pxq8c897Qzy-DZIegIDA20Ucwqc"
+  cloud_name: process.env.CLOUDINARY_NAME || "",
+  api_key: process.env.CLOUDINARY_KEY || "",
+  api_secret: process.env.CLOUDINARY_SECRET || "",
 });
 
 

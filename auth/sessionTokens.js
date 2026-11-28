@@ -24,10 +24,21 @@ function refreshCookieOptions() {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: isProd ? "none" : "lax",
+    sameSite: "lax",
     maxAge: REFRESH_COOKIE_MAX_AGE,
     path: "/",
   };
+}
+
+function setRefreshCookie(res, token) {
+  if (!res?.cookie || !token) return;
+  res.cookie(REFRESH_COOKIE_NAME, token, refreshCookieOptions());
+}
+
+function clearRefreshCookie(res) {
+  if (!res?.clearCookie) return;
+  const { maxAge: _maxAge, ...options } = refreshCookieOptions();
+  res.clearCookie(REFRESH_COOKIE_NAME, options);
 }
 
 /**
@@ -105,9 +116,7 @@ async function ensureSessionRefreshToken(req, res, options = {}) {
   );
 
   req.session.user.eduall_user_session_refreshToken = token;
-  if (res?.cookie) {
-    res.cookie(REFRESH_COOKIE_NAME, token, refreshCookieOptions());
-  }
+  setRefreshCookie(res, token);
   return {
     token,
     decoded: jwt.verify(token, process.env.REFRESH_TOKEN_SECRET),
@@ -118,5 +127,7 @@ async function ensureSessionRefreshToken(req, res, options = {}) {
 module.exports = {
   REFRESH_TTL,
   ensureSessionRefreshToken,
+  clearRefreshCookie,
   refreshCookieOptions,
+  setRefreshCookie,
 };
