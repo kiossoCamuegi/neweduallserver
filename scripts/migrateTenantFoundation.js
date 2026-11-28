@@ -84,6 +84,14 @@ async function executeSqlFile(connection, file) {
   }
 }
 
+async function archiveTable(connection, table, suffix) {
+  if (!(await tableExists(connection, table))) return false;
+  const backupTable = `${table}_rollback_${suffix}`;
+  if (await tableExists(connection, backupTable)) return false;
+  await connection.query(`RENAME TABLE \`${table}\` TO \`${backupTable}\``);
+  return true;
+}
+
 async function createBackup(connection) {
   fs.mkdirSync(backupDir, { recursive: true });
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -235,9 +243,10 @@ async function main() {
     const backup = await createBackup(connection);
     console.log(`Backup criado em ${backup}`);
     if (rollback) {
-      await executeSqlFile(connection, "052_hr_chat_attachments.down.sql");
-      await executeSqlFile(connection, "051_multitenant_foundation.down.sql");
-      console.log("Rollback das tabelas concluído. Colunas foram mantidas para evitar perda de dados.");
+      await archiveTable(connection, "eduall_hr_chat_attachments", "052");
+      await archiveTable(connection, "eduall_institute_branding", "051");
+      await archiveTable(connection, "eduall_institute_domains", "051");
+      console.log("Rollback concluído por arquivo de tabelas. Nenhum dado foi apagado.");
       return;
     }
 

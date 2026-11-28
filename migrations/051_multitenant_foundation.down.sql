@@ -1,3 +1,3 @@
-DROP TABLE IF EXISTS eduall_institute_branding;
-DROP TABLE IF EXISTS eduall_institute_domains;
--- Columns remain nullable/intentionally retained on rollback to avoid data loss.
+-- Executado por scripts/migrateTenantFoundation.js.
+-- As tabelas são renomeadas para *_rollback_051 e não são apagadas.
+-- As colunas de eduall_institutes são mantidas para evitar perda de dados.

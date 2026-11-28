@@ -43,8 +43,9 @@ test("migração é idempotente, reversível e não apaga colunas", () => {
   assert.match(runner, /tableColumns\(connection, "eduall_institutes"\)/);
   assert.match(runner, /CREATE_BACKUP|createBackup/);
   assert.match(runner, /const dryRun = !apply && !rollback/);
-  assert.match(down, /DROP TABLE IF EXISTS/);
-  assert.match(down, /Columns remain/);
+  assert.doesNotMatch(down, /DROP TABLE/);
+  assert.match(down, /Nenhum|renomeadas|mantidas/);
+  assert.match(runner, /RENAME TABLE/);
 });
 
 test("seed de desenvolvimento exige opt-in e cria dois tenants distintos", () => {

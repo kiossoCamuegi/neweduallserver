@@ -1,1 +1,3 @@
-DROP TABLE IF EXISTS eduall_hr_chat_attachments;
+-- Executado por scripts/migrateTenantFoundation.js.
+-- A tabela é renomeada para eduall_hr_chat_attachments_rollback_052.
+-- Nenhum metadado ou ficheiro é apagado pelo rollback.
