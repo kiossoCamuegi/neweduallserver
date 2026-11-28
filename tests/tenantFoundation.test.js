@@ -10,7 +10,6 @@ const {
   normalizeHost,
   normalizeTenantSlug,
 } = require("../middleware/tenantResolverUtils");
-const { removeResourceIds } = require("../middleware/AdminTenantRedirect");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -57,11 +56,3 @@ test("seed de desenvolvimento exige opt-in e cria dois tenants distintos", () =>
   assert.match(seed, /rollback/);
 });
 
-test("redirect de escola remove IDs de recursos mas preserva a secção", () => {
-  assert.equal(removeResourceIds("/admin/alunos/123"), "/admin/alunos");
-  assert.equal(
-    removeResourceIds("/admin/alunos/550e8400-e29b-41d4-a716-446655440000"),
-    "/admin/alunos"
-  );
-  assert.equal(removeResourceIds("/students"), "/students");
-});

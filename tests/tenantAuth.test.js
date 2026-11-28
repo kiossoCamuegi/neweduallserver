@@ -30,13 +30,11 @@ test("refresh e socket revalidam o tenant", () => {
   assert.doesNotMatch(read("sockets/SocketMain.js"), /payload\?\.instituteCode/);
 });
 
-test("redirect auxiliar usa apenas slug e remove IDs", () => {
+test("cookie auxiliar é apenas uma dica e não existe redirect automático", () => {
   const cookie = read("auth/adminTenantCookie.js");
-  const redirect = read("middleware/AdminTenantRedirect.js");
   assert.match(cookie, /isValidTenantSlug\(slug\)/);
   assert.match(cookie, /COOKIE_NAME = "last_admin_tenant"/);
-  assert.match(redirect, /removeResourceIds\(req\.path\)/);
-  assert.match(redirect, /res\.redirect\(302/);
+  assert.equal(fs.existsSync(path.join(root, "middleware/AdminTenantRedirect.js")), false);
 });
 
 test("login social e refresh vinculam o token ao tenant", () => {
