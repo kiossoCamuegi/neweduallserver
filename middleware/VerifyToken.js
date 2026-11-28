@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const { TokenExpiredError } = jwt;
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
 const { requireUserTenantAccess } = require("../auth/tenantAccess");
+const { authorizeRouteAccess } = require("../services/accessControl");
 
 const VerifyToken = async (req, res, next) => {
     const token = req.session?.user?.eduall_user_session_refreshToken || null;
@@ -69,14 +70,27 @@ const VerifyToken = async (req, res, next) => {
                 sessionUserId,
                 req.tenant.instituteCode
             );
+        } else {
+            const tokenTenant = String(decoded.tenantId || decoded.cr_institutecode || "");
+            const sessionTenant = sessionUser.eduall_user_session_curentinstitute;
+            if (!tokenTenant || sessionTenant !== tokenTenant) {
+                return res.status(403).json({
+                    success: false,
+                    code: "TENANT_SESSION_MISMATCH",
+                    msg: "A sessão não possui um tenant válido.",
+                });
+            }
+            req.tenantContext = await requireUserTenantAccess(sessionUserId, tokenTenant);
         }
 
+        const authorized = await authorizeRouteAccess(req, res);
+        if (!authorized) return undefined;
         return next();
     } catch (error) {
         if (!(error instanceof TokenExpiredError)) {
             console.error("Token verification failed:", error);
         }
-        return res.status(401).json({
+        return res.status(error.status || 401).json({
             success: false,
             code: error.code || "TOKEN_INVALID",
             msg: error.code === "REFRESH_ACCOUNT_INACTIVE"

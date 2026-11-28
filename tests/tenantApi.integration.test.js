@@ -75,6 +75,21 @@ async function login(host, username) {
   return cookieHeader(response);
 }
 
+async function loginEmail(host, email) {
+  const response = await request({
+    host,
+    path: "/login",
+    method: "POST",
+    body: {
+      ed_user_account_email: email,
+      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+    },
+  });
+  assert.equal(response.status, 200, response.text);
+  assert.ok(response.json.accessToken);
+  return cookieHeader(response);
+}
+
 test("API real isola branding, sessão e IDs entre escolas", async () => {
   const root = await request({
     host: "localhost:3000",
@@ -103,6 +118,14 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
 
   const cookieA = await login(hostA, "escola-a-admin");
   const cookieB = await login(hostB, "escola-b-admin");
+  const teacherCookie = await loginEmail(
+    "localhost:3000",
+    "teacher@escola-a.test"
+  );
+  const studentCookie = await loginEmail(
+    "localhost:3000",
+    "student@escola-a.test"
+  );
 
   const brandingA = await request({
     host: hostA,
@@ -133,6 +156,27 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieA,
   });
   assert.equal(crossHost.status, 403);
+
+  const teacherFinance = await request({
+    host: "localhost:3000",
+    path: "/eduallfeepaymentsapi/get/",
+    cookie: teacherCookie,
+  });
+  assert.equal(teacherFinance.status, 403);
+  assert.doesNotMatch(teacherFinance.text, /ed_fee_payment_/);
+  const studentFinance = await request({
+    host: "localhost:3000",
+    path: "/eduallfeepaymentsapi/get/",
+    cookie: studentCookie,
+  });
+  assert.equal(studentFinance.status, 403);
+
+  const adminFinance = await request({
+    host: hostA,
+    path: "/eduallfeepaymentsapi/get/",
+    cookie: cookieA,
+  });
+  assert.notEqual(adminFinance.status, 403);
 
   const db = await mysql.createConnection({
     host: process.env.DB_HOST,

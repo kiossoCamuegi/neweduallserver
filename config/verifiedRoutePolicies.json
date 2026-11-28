@@ -1,5 +1,10 @@
 {
   "GET /eduallgetsinglefaculty/get/:ID": "tenantApi.integration.test.js",
+  "GET /eduallfeepaymentsapi/get/": "tenantApi.integration.test.js",
+  "GET /eduallsingleclassapi/get/:ID": "tenantApi.integration.test.js",
+  "GET /eduallsinglestudentapi/get/:ID": "tenantApi.integration.test.js",
+  "PUT /eduallclassdelete/delete/:ID": "tenantApi.integration.test.js",
+  "PUT /eduallstudentdelete/delete/:ID": "tenantApi.integration.test.js",
   "PUT /eduallfacultydelete/delete/:ID": "tenantApi.integration.test.js",
   "PUT /eduallfacultyupdate/update/:ID": "tenantApi.integration.test.js"
 }

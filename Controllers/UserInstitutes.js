@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const { clearAccessCache } = require("../services/accessControl");
 
 const BCRYPT_ROUNDS = 12;
 const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$";
@@ -275,6 +276,7 @@ const ensureDashboardAccount = async (userId, employeeId, employeeName, institut
       false,
       { db: "eduall_user_access", type: "update", data: req }
     );
+    clearAccessCache(userId, instituteCode);
     return { username: existing[0].ed_system_account_name, accountId: accId, alreadyExisted: true };
   }
 
@@ -318,6 +320,7 @@ const ensureDashboardAccount = async (userId, employeeId, employeeName, institut
     { db: "eduall_user_access", type: "insert", data: req }
   );
 
+  clearAccessCache(userId, instituteCode);
   return { username, accountId: accId, alreadyExisted: false };
 };
 
@@ -386,6 +389,7 @@ const ensureAppAccount = async (userId, employeeId, employeeName, instituteCode,
   if (existing?.length) {
     log.warn(`Conta já existe para esta app — username: ${existing[0].ed_system_account_name} | ID: ${existing[0].ed_system_account_id}`);
     log.banner("APP JÁ ATRIBUÍDA — NENHUMA INSERÇÃO NECESSÁRIA", "warn");
+    clearAccessCache(userId, instituteCode);
     return {
       username:       existing[0].ed_system_account_name,
       accountId:      existing[0].ed_system_account_id,
@@ -462,6 +466,7 @@ const ensureAppAccount = async (userId, employeeId, employeeName, instituteCode,
 
   log.banner(`APP "${appMeta.label}" ATRIBUÍDA COM SUCESSO — ID: ${accountId} | username: ${username}`, "success");
 
+  clearAccessCache(userId, instituteCode);
   return { username, accountId, alreadyExisted: false };
 };
 

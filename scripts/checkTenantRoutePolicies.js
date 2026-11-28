@@ -15,6 +15,7 @@ const publicPolicies = fs.existsSync(expectedFile)
 const verifiedPolicies = fs.existsSync(verifiedFile)
   ? JSON.parse(fs.readFileSync(verifiedFile, "utf8"))
   : {};
+const { matchRoutePermission } = require("../config/routePermissionPolicies");
 
 function routeKey(method, routePath) {
   return `${method.toUpperCase()} ${routePath}`;
@@ -33,6 +34,7 @@ for (let index = 0; index < lines.length; index += 1) {
   const authenticated = line.includes("VerifyToken");
   const key = routeKey(method, routePath);
   let policy = authenticated ? "tenant-scoped" : publicPolicies[key];
+  const permission = authenticated ? matchRoutePermission(method, routePath) : null;
 
   if (!policy || policy === "undeclared") {
     policy = "undeclared";
@@ -43,10 +45,14 @@ for (let index = 0; index < lines.length; index += 1) {
     path: routePath,
     policy,
     policyDeclared: policy !== "undeclared",
+    permissionPolicy: permission,
     verifiedByTest: verifiedPolicies[key] || null,
     authenticated,
     line: index + 1,
   });
+  if (authenticated && !permission) {
+    violations.push(`${key} (sem política funcional)`);
+  }
 }
 
 inventory.sort((left, right) => left.line - right.line);
@@ -56,6 +62,7 @@ fs.writeFileSync(outputFile, `${JSON.stringify({
   summary: {
     declared: inventory.filter((route) => route.policyDeclared).length,
     verifiedByTest: inventory.filter((route) => route.verifiedByTest).length,
+    permissionPolicies: inventory.filter((route) => route.permissionPolicy).length,
   },
   routes: inventory,
 }, null, 2)}\n`);
