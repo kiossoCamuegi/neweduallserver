@@ -1851,8 +1851,11 @@ const GetUserAccounAccess = async (req, res) => {
     if (accountId) {
       const accessRows = await ExecuteQuery(
         res,
-        `SELECT * FROM eduall_user_access WHERE ed_user_access_usercode = ?`,
-        [accountId],
+        `SELECT * FROM eduall_user_access
+          WHERE ed_user_access_usercode = ?
+            AND ed_user_access_institute_code = ?
+          LIMIT 1`,
+        [accountId, instituteCode],
         true,
         { db: "eduall_user_access", type: "select", data: req }
       );
