@@ -46,7 +46,6 @@ for (let index = 0; index < lines.length; index += 1) {
 inventory.sort((left, right) => left.line - right.line);
 fs.mkdirSync(path.dirname(outputFile), { recursive: true });
 fs.writeFileSync(outputFile, `${JSON.stringify({
-  generatedAt: new Date().toISOString(),
   total: inventory.length,
   routes: inventory,
 }, null, 2)}\n`);
