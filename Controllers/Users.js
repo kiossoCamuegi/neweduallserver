@@ -19,6 +19,11 @@ const { OAuth2Client }         = require("google-auth-library");
 const { decrypt } = require("../Functions/VENDUS");
 const { safeDecrypt } = require("../Functions/VENDUS");
 const { setRefreshCookie } = require("../auth/sessionTokens");
+const {
+  requireUserTenantAccess,
+  resolvePortalTenant,
+} = require("../auth/tenantAccess");
+const { setLastAdminTenant } = require("../auth/adminTenantCookie");
 
 require("dotenv").config();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -148,7 +153,10 @@ const issueTokens = (payload) => {
     cr_code:        payload.cr_user_largecode,
     cr_username:    payload.cr_username,
     cr_useremail:   payload.cr_useremail,
-    ...(payload.cr_institutecode ? { cr_institutecode: payload.cr_institutecode } : {}),
+    ...(payload.tenantId ? {
+      tenantId: payload.tenantId,
+      cr_institutecode: payload.cr_institutecode || payload.tenantId,
+    } : {}),
   };
 
   const refreshToken = jwt.sign(refreshPayload, process.env.REFRESH_TOKEN_SECRET, {
@@ -198,14 +206,41 @@ const setSession = (req, data) => {
   req.session.user = { ...(req.session.user || {}), ...data };
 };
 
+const regenerateSession = (req) => new Promise((resolve, reject) => {
+  req.session.regenerate((error) => error ? reject(error) : resolve());
+});
+
+const saveSession = (req) => new Promise((resolve, reject) => {
+  req.session.save((error) => error ? reject(error) : resolve());
+});
+
+const establishAuthenticatedSession = async (req, data) => {
+  await regenerateSession(req);
+  req.session.user = data;
+  await saveSession(req);
+};
+
 /** Responde com tokens e sessao — O(1) */
 const createSessionAndRespond = async (user, req, res, msg) => {
+  const tenant = req.tenant
+    ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
+    : await resolvePortalTenant(user.ed_user_account_id);
+  if (!tenant) {
+    return res.status(401).json({
+      msg: "Credenciais inválidas.",
+      errorCode: "INVALID_CREDENTIALS",
+    });
+  }
+
   const payload = {
     cr_usercode:      user.ed_user_account_id,
     cr_user_largecode: user.ed_user_account_code,
     cr_username:      user.ed_user_account_name,
     cr_useremail:     user.ed_user_account_email,
     cr_usertype:      1,
+    tenantId:         tenant.instituteCode,
+    cr_institutecode: tenant.instituteCode,
+    cr_institutetype: Number(tenant.instituteType) || 0,
   };
 
   const { accessToken, refreshToken } = issueTokens(payload);
@@ -218,16 +253,23 @@ const createSessionAndRespond = async (user, req, res, msg) => {
 
   await logLogin(payload.cr_usercode, "google");
 
-  setSession(req, {
+  await establishAuthenticatedSession(req, {
     eduall_user_session_refreshToken: refreshToken,
     eduall_user_session_ID: payload.cr_usercode,
+    eduall_user_session_curentinstitute: tenant.instituteCode,
+    eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
     accessToken,
   });
   setRefreshCookie(res, refreshToken);
+  if (req.tenant) setLastAdminTenant(req, res, req.tenant.slug);
 
   return res.status(200).json({
     msg,
     accessToken,
+    tenant: {
+      instituteCode: tenant.instituteCode,
+      slug: tenant.slug || req.tenant?.slug || null,
+    },
     requestData: {
       email:   user.ed_user_account_email,
       name:    user.ed_user_account_name,
@@ -416,7 +458,10 @@ const SQL_USERNAME = `
   WHERE  u.ed_user_account_deleted   = 0
     AND  s.ed_system_account_deleted = 0
     AND  LOWER(s.ed_system_account_name) = ?
-  LIMIT  1`;
+    AND   s.ed_system_account_institute_code = ?
+    AND   i.ed_tenant_status = 'active'
+  ORDER BY i.ed_institute_name ASC
+  LIMIT 1`;
  
 
 const SQL_VENDUS = `
@@ -637,6 +682,13 @@ const Login = async (req, res) => {
       });
     }
 
+    if (req.tenantResolution?.status === "not_found") {
+      return res.status(404).json({
+        msg: "Escola não encontrada.",
+        errorCode: "TENANT_NOT_FOUND",
+      });
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // STEP 2: Detectar tipo de login (email ou username)
     // ──────────────────────────────────────────────────────────────────────────
@@ -665,8 +717,8 @@ const Login = async (req, res) => {
       const user = rows?.[0];
       if (!user) {
         return res.status(400).json({
-          msg: "Conta nao encontrada!",
-          errorCode: "USER_NOT_FOUND"
+          msg: "Credenciais inválidas.",
+          errorCode: "INVALID_CREDENTIALS"
         });
       }
 
@@ -681,12 +733,30 @@ const Login = async (req, res) => {
         });
       }
 
+      let tenant;
+      try {
+        tenant = req.tenant
+          ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
+          : await resolvePortalTenant(user.ed_user_account_id);
+      } catch {
+        tenant = null;
+      }
+      if (!tenant) {
+        return res.status(401).json({
+          msg: "Credenciais inválidas.",
+          errorCode: "INVALID_CREDENTIALS",
+        });
+      }
+
       const payload = {
         cr_usercode:       user.ed_user_account_id,
         cr_user_largecode: user.ed_user_account_code,
         cr_username:       user.ed_user_account_name,
         cr_useremail:      user.ed_user_account_email,
         cr_usertype:       1,
+        tenantId:          tenant.instituteCode,
+        cr_institutecode:  tenant.instituteCode,
+        cr_institutetype:  Number(tenant.instituteType) || 0,
       };
 
       const { accessToken, refreshToken } = issueTokens(payload);
@@ -707,16 +777,23 @@ const Login = async (req, res) => {
 
       await logLogin(payload.cr_usercode, "email");
 
-      setSession(req, {
+      await establishAuthenticatedSession(req, {
         eduall_user_session_refreshToken: refreshToken,
         eduall_user_session_ID:           payload.cr_usercode,
+        eduall_user_session_curentinstitute: tenant.instituteCode,
+        eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
         accessToken,
       });
       setRefreshCookie(res, refreshToken);
+      if (req.tenant) setLastAdminTenant(req, res, req.tenant.slug);
 
       return res.status(200).json({
         accessToken,
-        redirectTo: null
+        redirectTo: null,
+        tenant: {
+          instituteCode: tenant.instituteCode,
+          slug: tenant.slug || req.tenant?.slug || null,
+        },
       });
     }
 
@@ -724,9 +801,16 @@ const Login = async (req, res) => {
     // STEP 4: LOGIN VIA USERNAME
     // ──────────────────────────────────────────────────────────────────────────
 
+    if (!req.tenant) {
+      return res.status(403).json({
+        msg: "O acesso administrativo exige um subdomínio de escola.",
+        errorCode: "ADMIN_SUBDOMAIN_REQUIRED",
+      });
+    }
+
     const username = identifier.toLowerCase();
 
-    const rows = await ExecuteQuery(res, SQL_USERNAME, [username], true, {
+    const rows = await ExecuteQuery(res, SQL_USERNAME, [username, req.tenant.instituteCode], true, {
       db: "eduall_user_accounts",
       type: "select",
       data: req
@@ -735,8 +819,17 @@ const Login = async (req, res) => {
     const u = rows?.[0];
     if (!u) {
       return res.status(400).json({
-        msg: "Credenciais invalidas!",
+        msg: "Credenciais inválidas.",
         errorCode: "INVALID_CREDENTIALS"
+      });
+    }
+
+    try {
+      await requireUserTenantAccess(u.ed_user_account_id, req.tenant.instituteCode);
+    } catch {
+      return res.status(401).json({
+        msg: "Credenciais inválidas.",
+        errorCode: "INVALID_CREDENTIALS",
       });
     }
 
@@ -880,7 +973,7 @@ const Login = async (req, res) => {
       raw: { ...u, ed_user_account_password: undefined },
     };
 
-    const instituteCode = getValidTenant(u.ed_system_account_institute_code);
+    const instituteCode = req.tenant.instituteCode;
 
     // fullcode: identificador único combinando instituto + código da conta.
     const fullcode = `${instituteCode}-${u.ed_user_account_code ?? u.ed_user_account_id}`;
@@ -914,6 +1007,7 @@ const Login = async (req, res) => {
       cr_institutecode:  instituteCode,
       cr_usertype:       0,
       cr_fullcode:       fullcode,
+      tenantId:          instituteCode,
     };
 
     const { accessToken, refreshToken } = issueTokens(payload);
@@ -934,7 +1028,7 @@ const Login = async (req, res) => {
 
     await logLogin(payload.cr_usercode, "username");
 
-    setSession(req, {
+    await establishAuthenticatedSession(req, {
       eduall_user_session_refreshToken:         refreshToken,
       eduall_user_session_username:             u.ed_system_account_name,
       eduall_user_session_curentinstitute:      u.ed_system_account_institute_code,
@@ -944,6 +1038,7 @@ const Login = async (req, res) => {
       accessToken,
     });
     setRefreshCookie(res, refreshToken);
+    setLastAdminTenant(req, res, req.tenant.slug);
 
     // ──────────────────────────────────────────────────────────────────────────
     // STEP 9: SUCESSO — RETORNAR RESPOSTA (com dados de conta + funcionário)
@@ -958,6 +1053,10 @@ const Login = async (req, res) => {
       account,
       system,
       employee,
+      tenant: {
+        instituteCode,
+        slug: req.tenant.slug,
+      },
     });
 
   } catch (err) {

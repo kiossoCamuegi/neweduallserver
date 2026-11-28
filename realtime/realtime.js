@@ -242,8 +242,9 @@ function registerSocket(io) {
       return next(new Error("SOCKET_UNAUTHORIZED"));
     }
     try {
+      let decoded;
       try {
-        jwt.verify(identity.refreshToken, process.env.REFRESH_TOKEN_SECRET);
+        decoded = jwt.verify(identity.refreshToken, process.env.REFRESH_TOKEN_SECRET);
       } catch (error) {
         if (!(error instanceof TokenExpiredError)) throw error;
         const refreshed = await ensureSessionRefreshToken(
@@ -251,7 +252,11 @@ function registerSocket(io) {
           socket.request?.res
         );
         identity.refreshToken = refreshed.token;
-        jwt.verify(identity.refreshToken, process.env.REFRESH_TOKEN_SECRET);
+        decoded = jwt.verify(identity.refreshToken, process.env.REFRESH_TOKEN_SECRET);
+      }
+      const tokenTenant = decoded.tenantId || decoded.cr_institutecode;
+      if (tokenTenant && tokenTenant !== identity.instituteCode) {
+        return next(new Error("SOCKET_TENANT_MISMATCH"));
       }
       if (!(await validateSocketIdentity(identity))) {
         return next(new Error("SOCKET_FORBIDDEN_IDENTITY"));

@@ -4,6 +4,14 @@ const passport = require("passport");
 const { DATABASE } = require("../config/Database");
 const jwt   = require("jsonwebtoken");
 require("../Controllers/UsersSocialAuth");
+const {
+     requireUserTenantAccess,
+     resolvePortalTenant,
+} = require("../auth/tenantAccess");
+const {
+     setRefreshCookie,
+     signTenantRefreshToken,
+} = require("../auth/sessionTokens");
 const URL = process.env.APP_CLIENT_URL; 
 
 function isLoggedIn(req, res, next){
@@ -61,49 +69,79 @@ const UPDATETOKEN  = async(refreshToken , cr_usercode)=>{
         return true;
      }); 
  }
+
+async function establishSocialSession(req, user, provider) {
+     const tenant = req.tenant
+          ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
+          : await resolvePortalTenant(user.ed_user_account_id);
+     if (!tenant) throw new Error("TENANT_ACCESS_DENIED");
+
+     const refreshToken = signTenantRefreshToken({
+          userId: user.ed_user_account_id,
+          code: user.ed_user_account_code,
+          username: user.ed_user_account_name,
+          email: user.ed_user_account_email,
+          tenantId: tenant.instituteCode,
+     });
+     await DATABASE.query(
+          `UPDATE eduall_user_accounts
+              SET ed_usertoken = ?
+            WHERE ed_user_account_deleted = 0
+              AND ed_user_account_id = ?`,
+          [refreshToken, user.ed_user_account_id]
+     );
+     await new Promise((resolve, reject) => {
+          req.session.regenerate((error) => error ? reject(error) : resolve());
+     });
+     req.session.user = {
+          eduall_user_session_refreshToken: refreshToken,
+          eduall_user_session_ID: user.ed_user_account_id,
+          eduall_user_session_curentinstitute: tenant.instituteCode,
+          eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
+     };
+     await new Promise((resolve, reject) => {
+          req.session.save((error) => error ? reject(error) : resolve());
+     });
+     setRefreshCookie(res, refreshToken);
+     await DATABASE.query(
+          `INSERT INTO eduall_login_registers(ed_log_user, ed_log_zone, ed_log_type)
+           VALUES(?,?,?)`,
+          [user.ed_user_account_id, 2, provider]
+     );
+
+     const accessToken = jwt.sign({
+          cr_usercode: user.ed_user_account_id,
+          cr_username: user.ed_user_account_name,
+          cr_useremail: user.ed_user_account_email,
+          tenantId: tenant.instituteCode,
+          cr_institutecode: tenant.instituteCode,
+     }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: "20s" });
+     return { accessToken, tenant };
+}
+
+function socialLandingUrl(req) {
+     return `${req.protocol}://${req.get("host")}/newsfeed`;
+}
   
 
-router.get("/eduallgoogleauthentication/signin", isLoggedIn,  (req, res)=>{ 
-     console.log(req.user.emails[0].value);
-     const  query = `SELECT * FROM eduall_user_accounts WHERE ed_user_account_deleted = 0 AND  ed_user_account_email = ?  `;
-     DATABASE.query(query, [req.user.emails[0].value], (err, user)=>{ 
-         if(err) return res.redirect(URL+"autherror"); ///return res.json(err); 
-         if(!user[0]) return res.redirect(URL+"autherror"); //return res.status(400).json({msg:"Credenciais invalidas 0"});   
-             const cr_usercode = user[0].ed_user_account_id;
-             const cr_code = user[0].ed_user_account_code;
-             const cr_username = user[0].ed_user_account_name;
-             const cr_useremail = user[0].ed_user_account_email; 
-             
-             const accessToken = jwt.sign({cr_usercode, cr_username, cr_useremail},
-             process.env.ACCESS_TOKEN_SECRET,{
-                 expiresIn:'20s'
-             }); 
-     
-             const refreshToken = jwt.sign({cr_usercode, cr_code, cr_username, cr_useremail},
-             process.env.REFRESH_TOKEN_SECRET,{
-                 expiresIn:'1d'
-             }); 
-
-             if(UPDATETOKEN(refreshToken , cr_usercode)){
-                 res.cookie('refreshToken', refreshToken,{
-                     httpOnly:true,
-                     maxAge:24 * 60 * 60 * 1000
-                 }); 
-    
-                 const  query5 = `INSERT INTO eduall_login_registers(ed_log_user, ed_log_zone, ed_log_type) VALUES(?,?,?)`;
-                 const PARAMS5 = [cr_usercode, 2, "google"];
-                 DATABASE.query(query5, PARAMS5 , (err, user)=>{ 
-                     if(err) return res.redirect(URL+"autherror"); /// return res.json(err);  
-                     req.session.user.eduall_user_session_refreshToken = refreshToken;   
-                     req.session.user.eduall_user_session_ID = cr_usercode;
-
-                      res.redirect(URL+"newsfeed");
-                 });
-             }else{
-               return res.redirect(URL+"autherror"); ///res.status(400).json({msg:"Credenciais invalidas 1"});   
-             } 
-     });  
-    
+router.get("/eduallgoogleauthentication/signin", isLoggedIn, async (req, res) => {
+     try {
+          const email = req.user.emails?.[0]?.value;
+          const [users] = await DATABASE.query(
+               `SELECT ed_user_account_id, ed_user_account_code,
+                       ed_user_account_name, ed_user_account_email
+                  FROM eduall_user_accounts
+                 WHERE ed_user_account_deleted = 0
+                   AND ed_user_account_email = ?
+                 LIMIT 1`,
+               [email]
+          );
+          if (!users[0]) return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
+          await establishSocialSession(req, users[0], "google");
+          return res.redirect(socialLandingUrl(req));
+     } catch {
+          return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
+     }
 });
 
 
@@ -186,51 +224,24 @@ router.get("/auth/facebook/callback",
 }));
 
 
-router.get("/eduallfacebookauthentication/signin", isLoggedIn,  (req, res)=>{ 
-     console.log(req.user.emails[0].value);
-     const  query = `SELECT * FROM eduall_user_accounts WHERE ed_user_account_deleted = 0 AND  ed_user_account_email = ?  `;
-     DATABASE.query(query, [req.user.emails[0].value], (err, user)=>{ 
-         if(err) return res.redirect(URL+"autherror"); ///return res.json(err); 
-         if(!user[0]) return res.redirect(URL+"autherror");///return res.status(400).json({msg:"Credenciais invalidas 0"});   
-             const cr_usercode = user[0].ed_user_account_id;
-             const cr_code = user[0].ed_user_account_code;
-             const cr_username = user[0].ed_user_account_name;
-             const cr_useremail = user[0].ed_user_account_email; 
-             
-             const accessToken = jwt.sign({cr_usercode, cr_username, cr_useremail},
-             process.env.ACCESS_TOKEN_SECRET,{
-                 expiresIn:'20s'
-             }); 
-     
-             const refreshToken = jwt.sign({cr_usercode, cr_code, cr_username, cr_useremail},
-             process.env.REFRESH_TOKEN_SECRET,{
-                 expiresIn:'1d'
-             }); 
-
-             if(UPDATETOKEN(refreshToken , cr_usercode)){
-                 res.cookie('refreshToken', refreshToken,{
-                     httpOnly:true,
-                     maxAge:24 * 60 * 60 * 1000
-                 }); 
-
-                 
-                         
-                 const  query5 = `INSERT INTO eduall_login_registers(ed_log_user, ed_log_zone, ed_log_type) VALUES(?,?,?)`;
-                 const PARAMS5 = [cr_usercode, 2, "facebook"];
-                 DATABASE.query(query5, PARAMS5 , (err, user)=>{ 
-                     if(err) return res.redirect(URL+"autherror"); 
-                     req.session.user.eduall_user_session_refreshToken = refreshToken;   
-                      req.session.user.eduall_user_session_ID = cr_usercode;
-                     return res.redirect(URL+"newsfeed");
-                 });
-
-                  
-             }else{
-               return res.redirect(URL+"autherror");
-               ///res.status(400).json({msg:"Credenciais invalidas 1"});   
-             } 
-     });  
-    
+router.get("/eduallfacebookauthentication/signin", isLoggedIn, async (req, res) => {
+     try {
+          const email = req.user.emails?.[0]?.value;
+          const [users] = await DATABASE.query(
+               `SELECT ed_user_account_id, ed_user_account_code,
+                       ed_user_account_name, ed_user_account_email
+                  FROM eduall_user_accounts
+                 WHERE ed_user_account_deleted = 0
+                   AND ed_user_account_email = ?
+                 LIMIT 1`,
+               [email]
+          );
+          if (!users[0]) return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
+          await establishSocialSession(req, users[0], "facebook");
+          return res.redirect(socialLandingUrl(req));
+     } catch {
+          return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
+     }
 });
 
 

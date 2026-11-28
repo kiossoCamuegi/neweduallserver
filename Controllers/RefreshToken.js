@@ -18,6 +18,10 @@ const CalculateRemainingDays = require("../config/CalculateRemainingDays");
 const ExecuteQuery           = require("../Functions/ExecuteQuery");
 const { resolveRedirectTo, INTERNAL_APPS } = require("./Users");
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
+const {
+  requireUserTenantAccess,
+  resolvePortalTenant,
+} = require("../auth/tenantAccess");
 
 const ACCESS_TTL = process.env.ACCESS_TOKEN_TTL || "15m";
 
@@ -147,6 +151,12 @@ const RefreshToken = async (req, res) => {
     if (!sessionRefreshToken) {
       return res.status(401).json({ msg: "Token de sessão em falta." });
     }
+    if (req.tenant && currentInstitute !== req.tenant.instituteCode) {
+      return res.status(403).json({
+        msg: "A sessão não pertence à escola deste subdomínio.",
+        errorCode: "TENANT_SESSION_MISMATCH",
+      });
+    }
     const refreshedSession = await ensureSessionRefreshToken(req, res, {
       rotateWithinSeconds: 24 * 60 * 60,
     });
@@ -169,6 +179,15 @@ const RefreshToken = async (req, res) => {
       }
 
       const cr_institutecode = getValidTenant(currentInstitute);
+      try {
+        await requireUserTenantAccess(row.ed_user_account_id, currentInstitute);
+      } catch {
+        req.session.user.eduall_user_session_curentinstitute = null;
+        return res.status(403).json({
+          msg: "A sessão perdeu acesso à escola.",
+          errorCode: "TENANT_ACCESS_DENIED",
+        });
+      }
 
       const pair = (
         await ExecuteQuery(res, SQL_ACCOUNT_AND_LICENCE,
@@ -196,6 +215,7 @@ const RefreshToken = async (req, res) => {
       const accessToken = issueAccessToken({
         cr_usercode:       row.ed_user_account_id,
         cr_institutecode,
+        tenantId:          cr_institutecode,
         cr_user_largecode: row.ed_user_account_code,
         cr_institutetype:  instituteType,
         cr_username_id:    row.ed_system_account_id,
@@ -257,12 +277,35 @@ const RefreshToken = async (req, res) => {
       return res.status(401).json({ msg: "Não foi possível validar as suas credenciais." });
     }
 
+    const tenant = currentInstitute
+      ? await requireUserTenantAccess(user.ed_user_account_id, currentInstitute)
+      : await resolvePortalTenant(user.ed_user_account_id);
+    if (!tenant) {
+      return res.status(403).json({
+        msg: "A conta não tem acesso ativo a nenhuma escola.",
+        errorCode: "TENANT_ACCESS_DENIED",
+      });
+    }
+    if (req.tenant && tenant.instituteCode !== req.tenant.instituteCode) {
+      return res.status(403).json({
+        msg: "A sessão não pertence à escola deste subdomínio.",
+        errorCode: "TENANT_SESSION_MISMATCH",
+      });
+    }
+    if (currentInstitute !== tenant.instituteCode) {
+      req.session.user.eduall_user_session_curentinstitute = tenant.instituteCode;
+      await new Promise((resolve, reject) => req.session.save((error) => error ? reject(error) : resolve()));
+    }
+
     const accessToken = issueAccessToken({
       cr_usercode:       user.ed_user_account_id,
       cr_user_largecode: user.ed_user_account_code,
       cr_username:       user.ed_user_account_name,
       cr_useremail:      user.ed_user_account_email,
       cr_usertype:       1,
+      tenantId:          tenant.instituteCode,
+      cr_institutecode:  tenant.instituteCode,
+      cr_institutetype:  Number(tenant.instituteType) || 0,
     });
 
     // Utilizador portal → destino fixo, sem apps de gestão
@@ -271,6 +314,10 @@ const RefreshToken = async (req, res) => {
       redirectTo: "/WorkSpaces",
       apps:       [],
       dedicatedAppType: null, // Utilizador comum não tem app dedicada
+      tenant: {
+        instituteCode: tenant.instituteCode,
+        slug: tenant.slug || null,
+      },
     });
 
   } catch (err) {

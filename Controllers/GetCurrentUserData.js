@@ -3,6 +3,10 @@ var localStorage = new LocalStorage('./scratch');
 const { DATABASE } = require("../config/Database");
 const { requireUserTenantAccess } = require("../auth/tenantAccess");
 const { RegisterAuditAction } = require("./Auditory");
+const {
+  setRefreshCookie,
+  signTenantRefreshToken,
+} = require("../auth/sessionTokens");
 
 
 const UpdateCurrentUserInstitute = async (req, res) => {
@@ -21,44 +25,55 @@ const UpdateCurrentUserInstitute = async (req, res) => {
     const previousInstitute = req.session?.user?.eduall_user_session_curentinstitute;
     const previousSession = { ...(req.session.user || {}) };
 
-    req.session.regenerate((err) => {
-      if (err) {
-        console.error("Error regenerating session:", err);
-        return res.status(500).json({ error: "Não foi possível renovar a sessão." });
-      }
+    await new Promise((resolve, reject) => {
+      req.session.regenerate((error) => error ? reject(error) : resolve());
+    });
 
-      req.session.user = {
-        ...previousSession,
-        eduall_user_session_ID: access.userId,
-        eduall_user_session_curentinstitute: access.instituteCode,
-        eduall_user_session_curentinstitute_type: Number(access.instituteType) || 0,
-      };
+    const refreshToken = signTenantRefreshToken({
+      userId: access.userId,
+      code: previousSession.eduall_user_session_fullcode || req.user?.cr_code || null,
+      username: previousSession.eduall_user_session_username || req.user?.cr_username || null,
+      email: previousSession.eduall_user_session_email || req.user?.cr_useremail || null,
+      tenantId: access.instituteCode,
+    });
+    await DATABASE.query(
+      `UPDATE eduall_user_accounts
+          SET ed_usertoken = ?
+        WHERE ed_user_account_id = ?
+          AND ed_user_account_deleted = 0`,
+      [refreshToken, access.userId]
+    );
 
-      req.session.save(async (saveError) => {
-        if (saveError) {
-          console.error("Error saving switched session:", saveError);
-          return res.status(500).json({ error: "Não foi possível guardar a sessão." });
-        }
+    req.session.user = {
+      ...previousSession,
+      eduall_user_session_ID: access.userId,
+      eduall_user_session_curentinstitute: access.instituteCode,
+      eduall_user_session_curentinstitute_type: Number(access.instituteType) || 0,
+      eduall_user_session_refreshToken: refreshToken,
+    };
+    setRefreshCookie(res, refreshToken);
 
-        try {
-          await RegisterAuditAction({
-            session: req.session,
-            res,
-            req,
-            action: 2,
-            form: "Sessão",
-            description: `Alterou a escola ativa de ${previousInstitute || "(nenhuma)"} para ${access.instituteCode}`,
-          });
-        } catch (auditError) {
-          console.error("[UpdateCurrentUserInstitute] audit failed:", auditError.message);
-        }
+    await new Promise((resolve, reject) => {
+      req.session.save((error) => error ? reject(error) : resolve());
+    });
 
-        return res.status(200).json({
-          message: "ok",
-          instituteCode: access.instituteCode,
-          sessionRegenerated: true,
-        });
+    try {
+      await RegisterAuditAction({
+        session: req.session,
+        res,
+        req,
+        action: 2,
+        form: "Sessão",
+        description: `Alterou a escola ativa de ${previousInstitute || "(nenhuma)"} para ${access.instituteCode}`,
       });
+    } catch (auditError) {
+      console.error("[UpdateCurrentUserInstitute] audit failed:", auditError.message);
+    }
+
+    return res.status(200).json({
+      message: "ok",
+      instituteCode: access.instituteCode,
+      sessionRegenerated: true,
     });
   } catch (error) {
     if (error.status === 403) {

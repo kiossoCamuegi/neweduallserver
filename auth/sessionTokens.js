@@ -13,8 +13,11 @@ function refreshPayload(decoded) {
     cr_code: decoded.cr_code,
     cr_username: decoded.cr_username,
     cr_useremail: decoded.cr_useremail,
-    ...(decoded.cr_institutecode
-      ? { cr_institutecode: decoded.cr_institutecode }
+    ...((decoded.tenantId || decoded.cr_institutecode)
+      ? {
+          tenantId: decoded.tenantId || decoded.cr_institutecode,
+          cr_institutecode: decoded.cr_institutecode || decoded.tenantId,
+        }
       : {}),
   };
 }
@@ -39,6 +42,28 @@ function clearRefreshCookie(res) {
   if (!res?.clearCookie) return;
   const { maxAge: _maxAge, ...options } = refreshCookieOptions();
   res.clearCookie(REFRESH_COOKIE_NAME, options);
+}
+
+function signTenantRefreshToken({
+  userId,
+  code = null,
+  username = null,
+  email = null,
+  tenantId,
+}) {
+  if (!tenantId) throw new Error("tenantId é obrigatório para o refresh token.");
+  return jwt.sign(
+    {
+      cr_usercode: userId,
+      cr_code: code,
+      cr_username: username,
+      cr_useremail: email,
+      tenantId,
+      cr_institutecode: tenantId,
+    },
+    process.env.REFRESH_TOKEN_SECRET,
+    { expiresIn: REFRESH_TTL }
+  );
 }
 
 /**
@@ -87,6 +112,15 @@ async function ensureSessionRefreshToken(req, res, options = {}) {
     throw error;
   }
 
+  const sessionTenant = req.session?.user?.eduall_user_session_curentinstitute;
+  const tokenTenant = decoded.tenantId || decoded.cr_institutecode;
+  if (tokenTenant && sessionTenant && tokenTenant !== sessionTenant) {
+    const error = new Error("A escola da sessão não corresponde ao refresh token.");
+    error.status = 403;
+    error.code = "REFRESH_TENANT_MISMATCH";
+    throw error;
+  }
+
   const [accounts] = await DATABASE.query(
     `SELECT ed_user_account_id AS id
        FROM eduall_user_accounts
@@ -130,4 +164,5 @@ module.exports = {
   clearRefreshCookie,
   refreshCookieOptions,
   setRefreshCookie,
+  signTenantRefreshToken,
 };
