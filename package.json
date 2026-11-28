@@ -11,6 +11,8 @@
     "test:branding": "node --test tests/tenantBranding.test.js",
     "check:tenant-routes": "node scripts/checkTenantRoutePolicies.js",
     "test:isolation": "node --test tests/tenantIsolation.test.js",
+    "test:return-to": "node --test tests/returnTo.test.js",
+    "test:hr-chat": "node --test tests/hrChatAttachments.test.js",
     "tenant:migrate:plan": "node scripts/migrateTenantFoundation.js",
     "tenant:migrate": "node scripts/migrateTenantFoundation.js --apply",
     "tenant:rollback": "node scripts/migrateTenantFoundation.js --rollback",

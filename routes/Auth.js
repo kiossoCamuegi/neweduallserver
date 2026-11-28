@@ -12,6 +12,7 @@ const {
      setRefreshCookie,
      signTenantRefreshToken,
 } = require("../auth/sessionTokens");
+const { preserveOAuthReturnTo, safeReturnTo } = require("../auth/returnTo");
 const URL = process.env.APP_CLIENT_URL; 
 
 function isLoggedIn(req, res, next){
@@ -22,6 +23,7 @@ function isLoggedIn(req, res, next){
 /* Google */
 
 router.get("/eduallgoogleuserauthentication/signin", 
+preserveOAuthReturnTo,
 passport.authenticate("google_signin",{
      scope: ["email","profile"]
 }));
@@ -138,7 +140,8 @@ router.get("/eduallgoogleauthentication/signin", isLoggedIn, async (req, res) =>
           );
           if (!users[0]) return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
           await establishSocialSession(req, users[0], "google");
-          return res.redirect(socialLandingUrl(req));
+          const origin = new URL(socialLandingUrl(req)).origin;
+          return res.redirect(`${origin}${safeReturnTo(req.session.oauthReturnTo) || "/newsfeed"}`);
      } catch {
           return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
      }
@@ -211,6 +214,7 @@ router.get("/eduallgoogleauthentication/signup", async(req, res)=>{
 
 
 router.get("/eduallfacebookuserauthentication/signin", 
+preserveOAuthReturnTo,
 passport.authenticate("facebook",{
      scope: ["email","profile"]
 }));
@@ -238,7 +242,8 @@ router.get("/eduallfacebookauthentication/signin", isLoggedIn, async (req, res) 
           );
           if (!users[0]) return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
           await establishSocialSession(req, users[0], "facebook");
-          return res.redirect(socialLandingUrl(req));
+          const origin = new URL(socialLandingUrl(req)).origin;
+          return res.redirect(`${origin}${safeReturnTo(req.session.oauthReturnTo) || "/newsfeed"}`);
      } catch {
           return res.redirect(`${socialLandingUrl(req).replace("/newsfeed", "")}/autherror`);
      }
