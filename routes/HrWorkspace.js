@@ -25,6 +25,7 @@ const {
   attachmentsFromFiles: chatAttachmentsFromFiles,
   removeChatUploadedFiles,
   uploadChatMedia,
+  validateUploadedChatFile,
 } = require("../hr/chatMedia");
 const {
   removeUploadedFiles: removeStoryUploadedFiles,
@@ -82,6 +83,20 @@ function handleChatMediaUpload(req, res, next) {
           ? "Envie os anexos em lotes de até 25 ficheiros."
           : error.message || "Não foi possível processar o ficheiro.",
     });
+  });
+}
+
+function validateChatMediaFiles(req, res, next) {
+  const invalid = (req.files || []).map((file) => ({
+    file,
+    validation: validateUploadedChatFile(file),
+  })).find((entry) => !entry.validation.ok);
+  if (!invalid) return next();
+  removeChatUploadedFiles(req.files);
+  return res.status(415).json({
+    success: false,
+    error: { code: "HR_CHAT_MEDIA_SIGNATURE_INVALID", params: {} },
+    msg: `“${invalid.file.originalname}”: ${invalid.validation.reason}.`,
   });
 }
 
@@ -602,9 +617,34 @@ router.get("/chat/media/:storageKey", async (req, res, next) => {
     return next(error);
   }
 });
+router.get("/chat/attachments/:id", async (req, res, next) => {
+  try {
+    const media = await hr.getChatAttachment(req.hr, req.params.id);
+    if (!fs.existsSync(media.path)) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "HR_CHAT_ATTACHMENT_NOT_FOUND", params: {} },
+        msg: "Anexo não encontrado.",
+      });
+    }
+    const attachment = media.attachment;
+    const inline = String(attachment.mimeType || "").startsWith("image/");
+    res.setHeader("Content-Type", attachment.mimeType || "application/octet-stream");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader(
+      "Content-Disposition",
+      `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`
+    );
+    return res.sendFile(media.path);
+  } catch (error) {
+    return next(error);
+  }
+});
 router.post(
   "/chat/conversations/:conversationId/messages/media",
   handleChatMediaUpload,
+  validateChatMediaFiles,
   async (req, res, next) => {
     try {
       const attachments = chatAttachmentsFromFiles(req.files);

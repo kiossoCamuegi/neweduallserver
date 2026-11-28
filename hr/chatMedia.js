@@ -66,11 +66,18 @@ function normalizedMimeType(mimetype) {
 }
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, callback) => callback(null, CHAT_MEDIA_DIR),
+  destination: (req, _file, callback) => {
+    const tenant = String(req.hr?.instituteCode || "unknown").replace(/[^a-z0-9_-]/gi, "_");
+    const conversation = String(req.params?.conversationId || req.body?.conversationId || "unassigned")
+      .replace(/[^a-z0-9_-]/gi, "_");
+    const destination = path.join(CHAT_MEDIA_DIR, tenant, "hr-chat", conversation);
+    fs.mkdirSync(destination, { recursive: true });
+    callback(null, destination);
+  },
   filename: (_req, file, callback) => {
     const extension = MIME_EXTENSIONS.get(normalizedMimeType(file.mimetype))
       || path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, "");
-    callback(null, `${Date.now()}-${crypto.randomBytes(10).toString("hex")}${extension}`);
+    callback(null, `${crypto.randomUUID()}${extension}`);
   },
 });
 
@@ -106,7 +113,7 @@ function cleanOriginalName(value) {
 
 function attachmentsFromFiles(files = []) {
   return files.map((file) => {
-    const storageKey = path.basename(file.filename);
+    const storageKey = path.relative(CHAT_MEDIA_DIR, file.path).split(path.sep).join("/");
     const type = detectedMediaType(file);
     return {
       id: crypto.randomBytes(8).toString("hex"),
@@ -139,11 +146,45 @@ function attachmentFromStorageKey(storageKey) {
 }
 
 function safeChatMediaPath(storageKey) {
-  const key = path.basename(String(storageKey || ""));
-  if (!key || key !== storageKey || !/^[a-zA-Z0-9._-]+$/.test(key)) return null;
+  const key = String(storageKey || "").replace(/\\/g, "/");
+  if (
+    !key
+    || key.startsWith("/")
+    || key.split("/").some((part) => !part || part === "." || part === "..")
+  ) return null;
   const target = path.resolve(CHAT_MEDIA_DIR, key);
   if (!target.startsWith(`${CHAT_MEDIA_DIR}${path.sep}`)) return null;
   return target;
+}
+
+function validateUploadedChatFile(file) {
+  if (!file?.path) return { ok: false, reason: "ficheiro temporário inválido" };
+  const fd = fs.openSync(file.path, "r");
+  const header = Buffer.alloc(16);
+  try {
+    fs.readSync(fd, header, 0, header.length, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  const mime = normalizedMimeType(file.mimetype);
+  const isPng = header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isJpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  const isGif = ["GIF87a", "GIF89a"].includes(header.subarray(0, 6).toString("ascii"));
+  const isWebp = header.subarray(0, 4).toString("ascii") === "RIFF"
+    && header.subarray(8, 12).toString("ascii") === "WEBP";
+  const isPdf = header.subarray(0, 4).toString("ascii") === "%PDF";
+  const isZip = header.subarray(0, 2).toString("binary") === "PK";
+
+  if (mime.startsWith("image/") && !isPng && !isJpeg && !isGif && !isWebp) {
+    return { ok: false, reason: "o conteúdo não corresponde a uma imagem válida" };
+  }
+  if (mime === "application/pdf" && !isPdf) {
+    return { ok: false, reason: "o conteúdo não corresponde a PDF" };
+  }
+  if (["application/zip", "application/x-zip-compressed"].includes(mime) && !isZip) {
+    return { ok: false, reason: "o conteúdo não corresponde a ZIP" };
+  }
+  return { ok: true };
 }
 
 function removeChatUploadedFiles(files = []) {
@@ -159,4 +200,5 @@ module.exports = {
   removeChatUploadedFiles,
   safeChatMediaPath,
   uploadChatMedia,
+  validateUploadedChatFile,
 };

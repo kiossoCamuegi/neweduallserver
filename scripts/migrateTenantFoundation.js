@@ -93,6 +93,7 @@ async function createBackup(connection) {
     "eduall_institutes",
     "eduall_institute_domains",
     "eduall_institute_branding",
+    "eduall_hr_chat_attachments",
   ]) {
     if (await tableExists(connection, table)) tables.push(table);
   }
@@ -145,6 +146,7 @@ async function migrate(connection) {
   }
 
   await executeSqlFile(connection, "051_multitenant_foundation.up.sql");
+  await executeSqlFile(connection, "052_hr_chat_attachments.up.sql");
 
   const [institutes] = await connection.query(
     `SELECT ed_institute_id, ed_institute_code, ed_institute_name,
@@ -215,6 +217,7 @@ async function printPlan(connection) {
     tables: {
       eduall_institute_domains: await tableExists(connection, "eduall_institute_domains"),
       eduall_institute_branding: await tableExists(connection, "eduall_institute_branding"),
+      eduall_hr_chat_attachments: await tableExists(connection, "eduall_hr_chat_attachments"),
     },
   }, null, 2));
 }
@@ -232,6 +235,7 @@ async function main() {
     const backup = await createBackup(connection);
     console.log(`Backup criado em ${backup}`);
     if (rollback) {
+      await executeSqlFile(connection, "052_hr_chat_attachments.down.sql");
       await executeSqlFile(connection, "051_multitenant_foundation.down.sql");
       console.log("Rollback das tabelas concluído. Colunas foram mantidas para evitar perda de dados.");
       return;

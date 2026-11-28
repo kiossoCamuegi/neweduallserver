@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const fs = require("fs");
 const { DATABASE } = require("../config/Database");
 const {
   cleanText,
@@ -2580,6 +2581,40 @@ async function getChatMedia(ctx, storageKey) {
   return { path: filePath, attachment: storedAttachment };
 }
 
+async function getChatAttachment(ctx, attachmentId) {
+  const numericId = Number(attachmentId);
+  if (!numberOrNull(numericId)) {
+    fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
+  }
+  const [rows] = await DATABASE.query(
+    `SELECT a.*
+       FROM eduall_hr_chat_attachments a
+       JOIN eduall_hr_chat_participants p
+         ON p.ed_hr_chat_participant_conversation_id = a.ed_hr_chat_attachment_conversation_id
+        AND p.ed_hr_chat_participant_user_id = ?
+        AND p.ed_hr_chat_participant_deleted = 0
+      WHERE a.ed_hr_chat_attachment_id = ?
+        AND a.ed_hr_chat_attachment_institute_code = ?
+        AND a.ed_hr_chat_attachment_status = 'active'
+      LIMIT 1`,
+    [ctx.userId, numericId, ctx.instituteCode]
+  );
+  const row = rows[0];
+  if (!row) fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
+  const filePath = safeChatMediaPath(row.ed_hr_chat_attachment_storage_key);
+  if (!filePath) fail(404, "HR_CHAT_ATTACHMENT_NOT_FOUND", "Anexo não encontrado.");
+  return {
+    path: filePath,
+    attachment: {
+      id: Number(row.ed_hr_chat_attachment_id),
+      name: row.ed_hr_chat_attachment_original_name,
+      mimeType: row.ed_hr_chat_attachment_mime_type,
+      size: Number(row.ed_hr_chat_attachment_size_bytes),
+      storageKey: row.ed_hr_chat_attachment_storage_key,
+    },
+  };
+}
+
 async function editableChatMessage(ctx, conversationId, messageId, connection, lock = false) {
   const [rows] = await connection.query(
     `SELECT ed_hr_chat_message_uid AS id,
@@ -2633,6 +2668,16 @@ async function deleteChatMessage(ctx, req, conversationId, messageId) {
         WHERE ed_hr_chat_message_uid = ?
           AND ed_chat_message_conversation_id = ?
           AND ed_chat_message_institute_code = ?`,
+      [messageId, conversationId, ctx.instituteCode]
+    );
+    await connection.query(
+      `UPDATE eduall_hr_chat_attachments
+          SET ed_hr_chat_attachment_status = 'deleted',
+              ed_hr_chat_attachment_deleted_at = NOW()
+        WHERE ed_hr_chat_attachment_message_id = ?
+          AND ed_hr_chat_attachment_conversation_id = ?
+          AND ed_hr_chat_attachment_institute_code = ?
+          AND ed_hr_chat_attachment_status = 'active'`,
       [messageId, conversationId, ctx.instituteCode]
     );
     await audit(connection, ctx, req, "apagar_mensagem_chat", "chat_message", messageId,
@@ -2780,6 +2825,53 @@ async function sendChatMessage(ctx, req, input) {
          ed_hr_chat_read_last_message_uid = VALUES(ed_hr_chat_read_last_message_uid)`,
       [conversationId, ctx.userId, result.insertId]
     );
+    for (const attachment of attachments) {
+      if (!attachment?.storageKey) continue;
+      const storagePath = safeChatMediaPath(attachment.storageKey);
+      if (!storagePath || !fs.existsSync(storagePath)) {
+        fail(422, "HR_CHAT_ATTACHMENT_MISSING", "O anexo enviado não está disponível.");
+      }
+      const sha256 = crypto.createHash("sha256").update(fs.readFileSync(storagePath)).digest("hex");
+      const [attachmentResult] = await connection.query(
+        `INSERT INTO eduall_hr_chat_attachments (
+           ed_hr_chat_attachment_institute_code,
+           ed_hr_chat_attachment_conversation_id,
+           ed_hr_chat_attachment_message_id,
+           ed_hr_chat_attachment_uploader_user_code,
+           ed_hr_chat_attachment_client_id,
+           ed_hr_chat_attachment_original_name,
+           ed_hr_chat_attachment_mime_type,
+           ed_hr_chat_attachment_size_bytes,
+           ed_hr_chat_attachment_storage_key,
+           ed_hr_chat_attachment_sha256,
+           ed_hr_chat_attachment_width,
+           ed_hr_chat_attachment_height,
+           ed_hr_chat_attachment_status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+        [
+          ctx.instituteCode, conversationId, result.insertId, ctx.userId,
+          cleanText(attachment.id, 64) || null,
+          cleanText(pathBasename(attachment.name), 180) || "anexo",
+          cleanText(attachment.mime, 120),
+          Math.max(0, Number(attachment.size) || 0),
+          attachment.storageKey,
+          sha256,
+          Number(attachment.width) || null,
+          Number(attachment.height) || null,
+        ]
+      );
+      attachment.databaseId = Number(attachmentResult.insertId);
+      attachment.url = `/api/hr/chat/attachments/${attachment.databaseId}`;
+    }
+    if (attachments.some((attachment) => attachment.databaseId)) {
+      await connection.query(
+        `UPDATE eduall_chat_messages
+            SET ed_chat_message_attachments = ?
+          WHERE ed_hr_chat_message_uid = ?
+            AND ed_chat_message_institute_code = ?`,
+        [JSON.stringify(protectChatAttachments(attachments)), result.insertId, ctx.instituteCode]
+      );
+    }
     return {
       id: Number(result.insertId),
       conversationId,
@@ -4480,6 +4572,7 @@ module.exports = {
   deleteChatGroup,
   listChatMessages,
   getChatMedia,
+  getChatAttachment,
   sendChatMessage,
   sharePostToChat,
   editChatMessage,
