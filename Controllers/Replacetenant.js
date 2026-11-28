@@ -34,12 +34,13 @@ async function replaceTenantInDB(oldTenant, newTenant, dbConfig) {
 
 // Uso exemplo:
 const dbConfig = {
-  host: "ws5.angoweb.net",
-  user: "eduallao_andre",
+  host: "cpanel154.dnscpanel.com", 
+  user: "eduallsi_andre",
   password: "q!s&$AXo@{dc",
-  database: "eduallao_institutes",
+  database: "eduallsi_andre",
   port: 3306,
 };
+ 
 
 replaceTenantInDB('29sVaJwcQMpLYNUDfVJfz128kygWOOmExbqKWL18EDWdyDJYCD2Tp4yVGup4qyHwReG0BaILnYio1rini2oB9hQD28xcsZKsOUZ', 
   'edodemoacademiadadialeticadoconhecimento', dbConfig)
