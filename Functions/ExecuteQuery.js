@@ -1,6 +1,10 @@
 const path = require("path");
 const sqlite3 = require("sqlite3").verbose();
 const { DATABASE, DB_CONFIG } = require("../config/Database");
+const {
+  TENANT_COLUMNS,
+  scopeTenantSql,
+} = require("../repositories/tenantSqlScope");
 
 const DB_PATH = path.join(__dirname, "local.db");
 
@@ -240,11 +244,20 @@ function isMySqlOnlyQuery(sql) {
 
 const ExecuteQuery = async (res, sql, params = [], isSelect = true, audit) => {
   const req = res?.req;
+  const tenantCode = String(
+    req?.tenant?.instituteCode
+    || req?.session?.user?.eduall_user_session_curentinstitute
+    || req?.user?.tenantId
+    || req?.user?.cr_institutecode
+    || ""
+  ).trim();
+  const scoped = scopeTenantSql(sql, tenantCode);
+  const effectiveSql = scoped.sql;
   let mode = "online";
   let forcedOnline = false;
 
   try {
-    const mysqlOnly = isMySqlOnlyQuery(sql);
+    const mysqlOnly = isMySqlOnlyQuery(effectiveSql);
     if (mysqlOnly) {
       forcedOnline = true;
       mode = "online";
@@ -278,15 +291,15 @@ const ExecuteQuery = async (res, sql, params = [], isSelect = true, audit) => {
       // (assumindo que ainda tens acesso ao MySQL para popular a cache),
       // deixa esta linha. Se não fizer sentido, podes comentar.
       await maybeSyncLocalSchema();
-      return await sqliteExecute(sql, params, isSelect);
+      return await sqliteExecute(effectiveSql, params, isSelect);
     }
 
     // 👉 ONLINE: só MySQL, não mexe no ficheiro local.db
     // (evita SQLITE_READONLY quando o ficheiro está read-only)
-    return await mysqlExecute(sql, params, isSelect);
+    return await mysqlExecute(effectiveSql, params, isSelect);
   } catch (err) {
     console.error("[DB ERROR]", err.message);
-    console.error("SQL:", sql);
+    console.error("SQL:", effectiveSql);
     console.error("PARAMS:", params);
     throw err;
   }
@@ -295,5 +308,7 @@ const ExecuteQuery = async (res, sql, params = [], isSelect = true, audit) => {
 ExecuteQuery.DB_PATH = DB_PATH;
 ExecuteQuery.sqliteRawQuery = sqliteExecute;
 ExecuteQuery.openSqliteIfNeeded = openSqlite;
+ExecuteQuery.TENANT_COLUMNS = TENANT_COLUMNS;
+ExecuteQuery.scopeTenantSql = scopeTenantSql;
 
 module.exports = ExecuteQuery;

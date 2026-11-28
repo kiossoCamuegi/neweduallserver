@@ -143,6 +143,8 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   });
   let facultyA;
   let facultyB;
+  let classB;
+  let studentB;
   try {
     const [a] = await db.query(
       "INSERT INTO eduall_faculty (ed_faculty_title, ed_faculty_institute_code, ed_faculty_deleted) VALUES (?, ?, 0)",
@@ -154,6 +156,28 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     );
     facultyA = a.insertId;
     facultyB = b.insertId;
+    const [classResult] = await db.query(
+      `INSERT INTO eduall_class
+        (ed_class_title, ed_class_code, ed_class_faculty,
+         ed_class_deleted, ed_class_institute_code)
+       VALUES (?, ?, ?, 0, ?)`,
+      [`API-CLASS-B-${Date.now()}`, `API-CLASS-B-${Date.now()}`, facultyB, "DEV-ESCOLA-B"]
+    );
+    classB = classResult.insertId;
+    const [studentResult] = await db.query(
+      `INSERT INTO eduall_students
+        (ed_student_name, ed_student_code, ed_student_class, ed_student_rfid_code,
+         ed_student_type, ed_student_deleted, ed_student_institute_code)
+       VALUES (?, ?, ?, ?, 0, 0, ?)`,
+      [
+        `API-STUDENT-B-${Date.now()}`,
+        `API-STUDENT-B-${Date.now()}`,
+        classB,
+        `API-RFID-B-${Date.now()}`,
+        "DEV-ESCOLA-B",
+      ]
+    );
+    studentB = studentResult.insertId;
   } finally {
     await db.end();
   }
@@ -196,6 +220,62 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieB,
   });
   assert.equal(bStillExists.status, 200);
+
+  for (const requestPath of [
+    `/eduallsingleclassapi/get/${classB}`,
+    `/eduallsinglestudentapi/get/${studentB}`,
+  ]) {
+    const foreign = await request({
+      host: hostA,
+      path: requestPath,
+      cookie: cookieA,
+    });
+    assert.equal(foreign.status, 404, foreign.text);
+    assert.doesNotMatch(foreign.text, /API-(CLASS|STUDENT)-B-/);
+  }
+
+  const ownClassB = await request({
+    host: hostB,
+    path: `/eduallsingleclassapi/get/${classB}`,
+    cookie: cookieB,
+  });
+  assert.equal(ownClassB.status, 200, ownClassB.text);
+  const ownStudentB = await request({
+    host: hostB,
+    path: `/eduallsinglestudentapi/get/${studentB}`,
+    cookie: cookieB,
+  });
+  assert.equal(ownStudentB.status, 200, ownStudentB.text);
+
+  const foreignClassDelete = await request({
+    host: hostA,
+    path: `/eduallclassdelete/delete/${classB}`,
+    method: "PUT",
+    cookie: cookieA,
+    body: {},
+  });
+  assert.ok([403, 404].includes(foreignClassDelete.status));
+  const foreignStudentDelete = await request({
+    host: hostA,
+    path: `/eduallstudentdelete/delete/${studentB}`,
+    method: "PUT",
+    cookie: cookieA,
+    body: {},
+  });
+  assert.ok([403, 404].includes(foreignStudentDelete.status));
+
+  const bClassStillExists = await request({
+    host: hostB,
+    path: `/eduallsingleclassapi/get/${classB}`,
+    cookie: cookieB,
+  });
+  assert.equal(bClassStillExists.status, 200);
+  const bStudentStillExists = await request({
+    host: hostB,
+    path: `/eduallsinglestudentapi/get/${studentB}`,
+    cookie: cookieB,
+  });
+  assert.equal(bStudentStillExists.status, 200);
 
   const dbState = await mysql.createConnection({
     host: process.env.DB_HOST,

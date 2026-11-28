@@ -723,6 +723,9 @@ const GetSingleStudent = async (req, res) => {
       type: "select",
       data: req,
     });
+    if (!rows?.length) {
+      return res.status(404).json({ success: false, message: "Aluno não encontrado." });
+    }
 
     // ── Set cache ──
     await Cache.eduallSet(cacheKey, rows, STUDENTS_CACHE_TTL);
@@ -2118,19 +2121,20 @@ const StudentDelete = async (req, res) => {
     const query = `UPDATE eduall_students SET ed_student_deleted = 1 WHERE ed_student_deleted = 0 AND ed_student_id = ? AND ed_student_institute_code = ?`;
     const PARAMS = [ID, instituteCode];
 
-    const query1 = `UPDATE eduall_students_details SET ed_detail_deleted = 1 WHERE ed_detail_deleted = 0 AND ed_detail_student_code = ?`;
-    const PARAMS1 = [ID];
-
-    await ExecuteQuery(res, query1, PARAMS1, false, { 
-      db: "eduall_students_details", 
-      type: "update", 
-      data: req 
-    });
-    
     const resp = await ExecuteQuery(res, query, PARAMS, false, {
       db: "eduall_students",
       type: "update",
       data: req,
+    });
+    if (!resp?.affectedRows) {
+      return res.status(404).json({ success: false, msg: "Aluno não encontrado." });
+    }
+
+    const query1 = `UPDATE eduall_students_details SET ed_detail_deleted = 1 WHERE ed_detail_deleted = 0 AND ed_detail_student_code = ?`;
+    await ExecuteQuery(res, query1, [ID], false, {
+      db: "eduall_students_details",
+      type: "update",
+      data: req
     });
 
     await RegisterAuditAction({

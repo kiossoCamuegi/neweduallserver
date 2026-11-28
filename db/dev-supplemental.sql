@@ -17,6 +17,9 @@ ALTER TABLE eduall_user_accounts
 ALTER TABLE eduall_employees
   ADD COLUMN IF NOT EXISTS ed_employee_department INT NULL;
 
+ALTER TABLE eduall_class
+  ADD COLUMN IF NOT EXISTS ed_class_director INT NULL;
+
 CREATE TABLE IF NOT EXISTS eduall_vendus_config (
   id INT NOT NULL AUTO_INCREMENT,
   institute_code VARCHAR(100) NOT NULL,

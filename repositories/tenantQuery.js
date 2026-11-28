@@ -1,17 +1,10 @@
 "use strict";
 
 const ExecuteQuery = require("../Functions/ExecuteQuery");
-
-const TENANT_COLUMNS = Object.freeze({
-  eduall_faculty: "ed_faculty_institute_code",
-  eduall_fines_students: "ed_fine_student_institute_code",
-  eduall_students: "ed_student_institute_code",
-  eduall_employees: "ed_employee_institute_code",
-  eduall_class: "ed_class_institute_code",
-  eduall_fees_payments: "ed_fee_payment_institute_code",
-  eduall_invoices: "ed_invoice_institute_code",
-  eduall_library_books: "ed_library_book_institute_code",
-});
+const {
+  TENANT_COLUMNS,
+  scopeTenantSql,
+} = require("./tenantSqlScope");
 
 function tenantCodeFromContext(context) {
   if (typeof context === "string") return context.trim();
@@ -24,9 +17,12 @@ function tenantCodeFromContext(context) {
 }
 
 function referencedTenantTable(sql) {
-  const normalized = String(sql || "").toLowerCase();
+  const source = String(sql || "");
   return Object.entries(TENANT_COLUMNS)
-    .find(([table]) => normalized.includes(table));
+    .find(([table]) => {
+      const escaped = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(?<![a-z0-9_])${escaped}(?![a-z0-9_])`, "i").test(source);
+    });
 }
 
 async function tenantQuery(context, res, sql, params = [], isSelect = true, audit) {
@@ -38,15 +34,15 @@ async function tenantQuery(context, res, sql, params = [], isSelect = true, audi
     throw error;
   }
 
-  const table = referencedTenantTable(sql);
-  if (table && !sql.toLowerCase().includes(table[1].toLowerCase())) {
-    const error = new Error(`Query tenant-scoped sem ${table[1]} para ${table[0]}.`);
+  const scoped = scopeTenantSql(sql, tenantCode);
+  if (referencedTenantTable(sql) && !scoped.scoped) {
+    const error = new Error("Não foi possível aplicar o isolamento de tenant à query.");
     error.status = 500;
     error.code = "TENANT_QUERY_UNSCOPED";
     throw error;
   }
 
-  return ExecuteQuery(res, sql, params, isSelect, audit);
+  return ExecuteQuery(res, scoped.sql, params, isSelect, audit);
 }
 
 tenantQuery.TENANT_COLUMNS = TENANT_COLUMNS;

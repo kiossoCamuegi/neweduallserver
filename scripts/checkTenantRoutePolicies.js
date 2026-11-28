@@ -7,9 +7,13 @@ const root = path.resolve(__dirname, "..");
 const routeFile = path.join(root, "routes", "index.js");
 const outputFile = path.join(root, "docs", "tenant-route-inventory.json");
 const expectedFile = path.join(root, "config", "publicRoutePolicies.json");
+const verifiedFile = path.join(root, "config", "verifiedRoutePolicies.json");
 
 const publicPolicies = fs.existsSync(expectedFile)
   ? JSON.parse(fs.readFileSync(expectedFile, "utf8"))
+  : {};
+const verifiedPolicies = fs.existsSync(verifiedFile)
+  ? JSON.parse(fs.readFileSync(verifiedFile, "utf8"))
   : {};
 
 function routeKey(method, routePath) {
@@ -38,6 +42,8 @@ for (let index = 0; index < lines.length; index += 1) {
     method,
     path: routePath,
     policy,
+    policyDeclared: policy !== "undeclared",
+    verifiedByTest: verifiedPolicies[key] || null,
     authenticated,
     line: index + 1,
   });
@@ -47,6 +53,10 @@ inventory.sort((left, right) => left.line - right.line);
 fs.mkdirSync(path.dirname(outputFile), { recursive: true });
 fs.writeFileSync(outputFile, `${JSON.stringify({
   total: inventory.length,
+  summary: {
+    declared: inventory.filter((route) => route.policyDeclared).length,
+    verifiedByTest: inventory.filter((route) => route.verifiedByTest).length,
+  },
   routes: inventory,
 }, null, 2)}\n`);
 
@@ -55,5 +65,8 @@ if (violations.length) {
   console.error(violations.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`Inventário gerado: ${inventory.length} rotas com política declarada.`);
+  console.log(
+    `Inventário gerado: ${inventory.length} rotas, `
+    + `${inventory.filter((route) => route.verifiedByTest).length} verificadas por teste.`
+  );
 }
