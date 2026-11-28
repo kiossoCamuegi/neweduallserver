@@ -14,10 +14,16 @@
     "test:isolation": "node --test tests/tenantIsolation.test.js",
     "test:return-to": "node --test tests/returnTo.test.js",
     "test:hr-chat": "node --test tests/hrChatAttachments.test.js",
+    "test:api:local": "dotenv_config_path=.env.test node --test tests/tenantApi.integration.test.js",
     "tenant:migrate:plan": "node scripts/migrateTenantFoundation.js",
     "tenant:migrate": "node scripts/migrateTenantFoundation.js --apply",
     "tenant:rollback": "node scripts/migrateTenantFoundation.js --rollback",
+    "tenant:migrate:test": "TENANT_ENV_FILE=.env.test node scripts/migrateTenantFoundation.js --apply",
+    "tenant:migrate:plan:test": "TENANT_ENV_FILE=.env.test node scripts/migrateTenantFoundation.js",
+    "tenant:rollback:test": "TENANT_ENV_FILE=.env.test node scripts/migrateTenantFoundation.js --rollback",
     "tenant:seed": "node scripts/seedDevelopmentTenants.js",
+    "tenant:seed:test": "TENANT_ENV_FILE=.env.test SEED_DEV_TENANTS=1 node scripts/seedDevelopmentTenants.js",
+    "db:dev:load": "node scripts/loadDevDatabase.js",
     "check:hr": "node scripts/check-hr-routes.js"
   },
   "dependencies": {

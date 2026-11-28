@@ -5,7 +5,10 @@ const mysql = require("mysql2/promise");
 const bcrypt = require("bcryptjs");
 const platformBranding = require("../config/platformBranding");
 
-require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
+const envFile = process.env.TENANT_ENV_FILE
+  ? path.resolve(process.cwd(), process.env.TENANT_ENV_FILE)
+  : path.join(__dirname, "..", ".env");
+require("dotenv").config({ path: envFile, override: Boolean(process.env.TENANT_ENV_FILE) });
 
 const TENANTS = [
   {

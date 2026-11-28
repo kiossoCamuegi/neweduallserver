@@ -154,6 +154,9 @@ const FacultyUpdate = async (req, res) => {
       WHERE ed_faculty_deleted = 0 AND ed_faculty_id = ? AND ed_faculty_institute_code = ?`;
       const PARAMS = [faculty_title, ID, instituteCode];
        const rows = await tenantQuery(instituteCode, res, query, PARAMS, false, { db: "eduall_faculty", type: "update", data: req });
+      if (!rows?.affectedRows) {
+        return res.status(404).json({ success: false, msg: "Faculdade não encontrada." });
+      }
   
       // Registrar a ação de auditoria
       await RegisterAuditAction({

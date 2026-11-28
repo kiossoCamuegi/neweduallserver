@@ -14,6 +14,7 @@ const TENANT_COLUMNS = Object.freeze({
 });
 
 function tenantCodeFromContext(context) {
+  if (typeof context === "string") return context.trim();
   return String(
     context?.instituteCode
     || context?.tenant?.instituteCode

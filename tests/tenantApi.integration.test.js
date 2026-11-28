@@ -1,0 +1,183 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const path = require("node:path");
+const test = require("node:test");
+const mysql = require("mysql2/promise");
+
+require("dotenv").config({
+  path: path.join(__dirname, "..", ".env.test"),
+  override: true,
+});
+
+const port = Number(process.env.TEST_API_PORT || 7502);
+const hostA = "escola-a.localhost:3000";
+const hostB = "escola-b.localhost:3000";
+
+function request({ host, path: requestPath, method = "GET", body, cookie }) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : JSON.stringify(body);
+    const req = http.request({
+      host: "127.0.0.1",
+      port,
+      path: requestPath,
+      method,
+      headers: {
+        Host: host,
+        Accept: "application/json",
+        ...(payload ? {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+        } : {}),
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        let json = null;
+        try { json = JSON.parse(text); } catch {}
+        resolve({
+          status: res.statusCode,
+          headers: res.headers,
+          cookies: res.headers["set-cookie"] || [],
+          text,
+          json,
+        });
+      });
+    });
+    req.on("error", reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+function cookieHeader(response) {
+  return response.cookies.map((value) => value.split(";")[0]).join("; ");
+}
+
+async function login(host, username) {
+  const response = await request({
+    host,
+    path: "/login",
+    method: "POST",
+    body: {
+      ed_user_account_email: username,
+      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+    },
+  });
+  assert.equal(response.status, 200, response.text);
+  assert.ok(response.json.accessToken);
+  assert.equal(Object.hasOwn(response.json, "refreshToken"), false);
+  assert.equal(Object.hasOwn(response.json, "sessions"), false);
+  return cookieHeader(response);
+}
+
+test("API real isola branding, sessão e IDs entre escolas", async () => {
+  const root = await request({
+    host: "localhost:3000",
+    path: "/api/public/tenant-context",
+  });
+  assert.equal(root.status, 200);
+  assert.equal(root.json.status, "platform");
+
+  const unknown = await request({
+    host: "escola-inexistente.localhost:3000",
+    path: "/api/public/tenant-context",
+  });
+  assert.equal(unknown.status, 404);
+
+  const contextA = await request({
+    host: hostA,
+    path: "/api/public/tenant-context",
+  });
+  const contextB = await request({
+    host: hostB,
+    path: "/api/public/tenant-context",
+  });
+  assert.equal(contextA.json.tenant.slug, "escola-a");
+  assert.equal(contextB.json.tenant.slug, "escola-b");
+  assert.notEqual(contextA.json.branding.primaryColor, contextB.json.branding.primaryColor);
+
+  const cookieA = await login(hostA, "escola-a-admin");
+  const cookieB = await login(hostB, "escola-b-admin");
+
+  const brandingA = await request({
+    host: hostA,
+    path: "/api/tenant/branding",
+    cookie: cookieA,
+  });
+  assert.equal(brandingA.status, 200);
+
+  const crossHost = await request({
+    host: hostB,
+    path: "/api/tenant/branding",
+    cookie: cookieA,
+  });
+  assert.equal(crossHost.status, 403);
+
+  const db = await mysql.createConnection({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+  });
+  let facultyA;
+  let facultyB;
+  try {
+    const [a] = await db.query(
+      "INSERT INTO eduall_faculty (ed_faculty_title, ed_faculty_institute_code, ed_faculty_deleted) VALUES (?, ?, 0)",
+      [`API-A-${Date.now()}`, "DEV-ESCOLA-A"]
+    );
+    const [b] = await db.query(
+      "INSERT INTO eduall_faculty (ed_faculty_title, ed_faculty_institute_code, ed_faculty_deleted) VALUES (?, ?, 0)",
+      [`API-B-${Date.now()}`, "DEV-ESCOLA-B"]
+    );
+    facultyA = a.insertId;
+    facultyB = b.insertId;
+  } finally {
+    await db.end();
+  }
+
+  const ownFaculty = await request({
+    host: hostA,
+    path: `/eduallgetsinglefaculty/get/${facultyA}`,
+    cookie: cookieA,
+  });
+  assert.equal(ownFaculty.status, 200);
+
+  const foreignRead = await request({
+    host: hostA,
+    path: `/eduallgetsinglefaculty/get/${facultyB}`,
+    cookie: cookieA,
+  });
+  assert.equal(foreignRead.status, 404);
+  assert.doesNotMatch(foreignRead.text, /API-B-/);
+
+  const foreignUpdate = await request({
+    host: hostA,
+    path: `/eduallfacultyupdate/update/${facultyB}`,
+    method: "PUT",
+    cookie: cookieA,
+    body: { faculty_title: "Cross-tenant update" },
+  });
+  assert.ok([404, 403].includes(foreignUpdate.status));
+
+  const foreignDelete = await request({
+    host: hostA,
+    path: `/eduallfacultydelete/delete/${facultyB}`,
+    method: "PUT",
+    cookie: cookieA,
+  });
+  assert.ok([404, 403].includes(foreignDelete.status));
+
+  const bStillExists = await request({
+    host: hostB,
+    path: `/eduallgetsinglefaculty/get/${facultyB}`,
+    cookie: cookieB,
+  });
+  assert.equal(bStillExists.status, 200);
+});

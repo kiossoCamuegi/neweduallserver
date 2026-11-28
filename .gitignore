@@ -2,6 +2,7 @@ config/db.sql
 .env
 .env.*
 !.env.example
+!.env.test.example
 !.env.gorse.example
 storage/university-evidence/
 uploads/.feed-temp/
@@ -11,3 +12,4 @@ moderation/.venv/
 moderation/node_modules/
 moderation/__pycache__/
 backups/
+db/dev-schema.generated.sql

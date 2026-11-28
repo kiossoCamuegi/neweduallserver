@@ -7,7 +7,10 @@ const mysqldump = require("mysqldump");
 const platformBranding = require("../config/platformBranding");
 const { normalizeTenantSlug } = require("../middleware/tenantResolverUtils");
 
-require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
+const envFile = process.env.TENANT_ENV_FILE
+  ? path.resolve(process.cwd(), process.env.TENANT_ENV_FILE)
+  : path.join(__dirname, "..", ".env");
+require("dotenv").config({ path: envFile, override: Boolean(process.env.TENANT_ENV_FILE) });
 
 const serverRoot = path.resolve(__dirname, "..");
 const backupDir = path.join(serverRoot, "backups");
@@ -33,6 +36,18 @@ function assertConfiguration() {
   }
   if (missing.length) {
     throw new Error(`Configuração em falta: ${missing.join(", ")}`);
+  }
+  console.log(`[tenant:migrate] target host=${process.env.DB_HOST} database=${process.env.DB_NAME}`);
+  if (process.env.ALLOW_TENANT_MIGRATE !== process.env.DB_NAME) {
+    throw new Error(
+      `Gate em falta: ALLOW_TENANT_MIGRATE deve ser exatamente "${process.env.DB_NAME}".`
+    );
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("O runner recusa NODE_ENV=production.");
+  }
+  if (/(^|[.-])(prod|production|cpanel|live)([.-]|$)/i.test(process.env.DB_HOST || "")) {
+    throw new Error(`Host recusado por parecer produção: ${process.env.DB_HOST}`);
   }
 }
 
