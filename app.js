@@ -474,6 +474,11 @@ const dbConfig = require("./config/DatabaseCredentials");
          transports: ["polling", "websocket"],
        });
        app.set("io", io);
+       const socketTenantAuth = safeRequire(
+         "./sockets/socketTenantAuth",
+         "sockets/socketTenantAuth"
+       );
+       if (socketTenantAuth) socketTenantAuth(io);
        if (sessionMiddleware) io.engine.use(sessionMiddleware);
 
        const realtime = safeRequire("./realtime/realtime", "realtime/realtime");

@@ -3,6 +3,8 @@
 process.env.NODE_ENV = "test";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const {
   contrastRatio,
@@ -11,6 +13,8 @@ const {
   validateBranding,
 } = require("../Controllers/TenantBranding");
 const platformBranding = require("../config/platformBranding");
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("valida contraste WCAG AA", () => {
   assert.ok(contrastRatio("#000000", "#FFFFFF") >= 21);
@@ -46,4 +50,11 @@ test("assets só aceitam HTTPS ou caminho interno controlado", () => {
   assert.equal(safeAssetUrl("/tenant-assets/a/logo.png"), "/tenant-assets/a/logo.png");
   assert.equal(safeAssetUrl("https://cdn.example/logo.png"), "https://cdn.example/logo.png");
   assert.equal(safeAssetUrl("javascript:alert(1)"), null);
+});
+
+test("reposição usa o request original e responde mesmo sem socket", () => {
+  const source = read("Controllers/TenantBranding.js");
+  assert.match(source, /const previousBody = req\.body/);
+  assert.match(source, /req\.body = \{ \.\.\.platformBranding \}/);
+  assert.match(source, /const io = req\.app\?\.get\?\.\("io"\) \|\| res\.app\?\.get\?\.\("io"\)/);
 });

@@ -21,6 +21,11 @@ test("refresh e socket revalidam o tenant", () => {
   assert.match(read("Controllers/RefreshToken.js"), /TENANT_SESSION_MISMATCH/);
   assert.match(read("auth/sessionTokens.js"), /REFRESH_TENANT_MISMATCH/);
   assert.match(read("realtime/realtime.js"), /SOCKET_TENANT_MISMATCH/);
+  const socketAuth = read("sockets/socketTenantAuth.js");
+  assert.match(socketAuth, /jwt\.verify\(token, process\.env\.ACCESS_TOKEN_SECRET\)/);
+  assert.match(socketAuth, /requireUserTenantAccess/);
+  assert.match(socketAuth, /socket\.join\(`inst:\$\{auth\.instituteCode\}`\)/);
+  assert.doesNotMatch(read("sockets/SocketMain.js"), /payload\?\.instituteCode/);
 });
 
 test("redirect auxiliar usa apenas slug e remove IDs", () => {

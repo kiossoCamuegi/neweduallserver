@@ -110,6 +110,22 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieA,
   });
   assert.equal(brandingA.status, 200);
+  const resetBranding = await request({
+    host: hostA,
+    path: "/api/tenant/branding/reset",
+    method: "POST",
+    cookie: cookieA,
+    body: {},
+  });
+  assert.equal(resetBranding.status, 200, resetBranding.text);
+  const restoreBranding = await request({
+    host: hostA,
+    path: "/api/tenant/branding",
+    method: "PUT",
+    cookie: cookieA,
+    body: brandingA.json.branding,
+  });
+  assert.equal(restoreBranding.status, 200, restoreBranding.text);
 
   const crossHost = await request({
     host: hostB,

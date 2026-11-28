@@ -246,7 +246,8 @@ async function updateBranding(req, res) {
       form: "Branding",
       description: `Atualizou o branding para a versão ${version}`,
     });
-    req.app.get("io")?.to(`inst:${req.tenant.instituteCode}`).emit(
+    const io = req.app?.get?.("io") || res.app?.get?.("io");
+    io?.to(`inst:${req.tenant.instituteCode}`).emit(
       SOCKET_EVENTS.BRANDING_UPDATED,
       { instituteCode: req.tenant.instituteCode, version }
     );
@@ -265,12 +266,13 @@ async function updateBranding(req, res) {
 }
 
 async function resetBranding(req, res) {
-  return updateBranding({
-    ...req,
-    body: {
-      ...platformBranding,
-    },
-  }, res);
+  const previousBody = req.body;
+  req.body = { ...platformBranding };
+  try {
+    return await updateBranding(req, res);
+  } finally {
+    req.body = previousBody;
+  }
 }
 
 function detectImageType(buffer) {

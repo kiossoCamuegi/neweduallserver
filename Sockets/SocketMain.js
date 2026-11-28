@@ -13,21 +13,19 @@ io.on("connection", (socket) => {
   // socket.emit("join", { user: req.session.user })
   // OU passar apenas os IDs
 
-  socket.on("join", (payload) => {
-    // 1) Se tens a sessão no socket (via middleware), ótimo;
-    // 2) Caso contrário, usa o payload enviado pelo cliente:
-    const sessionUser = payload?.user || {
-      eduall_user_session_curentinstitute: payload?.instituteCode,
-      eduall_user_session_ID: payload?.userId,
+  socket.on("join", () => {
+    const sessionUser = {
+      eduall_user_session_curentinstitute: socket.data.auth?.instituteCode,
+      eduall_user_session_ID: socket.data.auth?.userId,
     };
 
     joinSocketRooms(io, socket, sessionUser);
   });
 
-  socket.on("leave", (payload) => {
+  socket.on("leave", () => {
     try {
-      const inst = payload?.instituteCode;
-      const uid = payload?.userId;
+      const inst = socket.data.auth?.instituteCode;
+      const uid = socket.data.auth?.userId;
 
       if (inst) socket.leave(`inst:${inst}`);
       if (uid) socket.leave(`user:${uid}`);

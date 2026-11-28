@@ -186,7 +186,15 @@ async function upsertMembership(connection, institute, employeeId, userId) {
       LIMIT 1`,
     [institute.code, userId, employeeId]
   );
-  if (existing[0]) return;
+  if (existing[0]) {
+    if (Number(existing[0].ed_user_institute_employeeCode) !== Number(employeeId)) {
+      await connection.query(
+        "UPDATE eduall_user_institutes SET ed_user_institute_employeeCode = ? WHERE ed_user_institute_id = ?",
+        [employeeId, existing[0].ed_user_institute_id]
+      );
+    }
+    return;
+  }
   await connection.query(
     `INSERT INTO eduall_user_institutes
       (ed_user_institute_code, ed_user_institute_employeeCode,
@@ -211,27 +219,57 @@ async function upsertAdmin(connection, tenant, institute) {
       LIMIT 1`,
     [username, institute.code]
   );
-  if (existing[0]) return;
+  let accountId = existing[0]?.ed_system_account_id;
+  if (!accountId) {
+    const [account] = await connection.query(
+      `INSERT INTO eduall_system_accounts
+        (ed_system_account_name, ed_system_account_employee,
+         ed_system_account_userid, ed_system_account_status,
+         ed_system_account_institute_code)
+       VALUES (?, ?, ?, 0, ?)`,
+      [username, employeeId, userId, institute.code]
+    );
+    accountId = account.insertId;
+  }
 
-  const [account] = await connection.query(
-    `INSERT INTO eduall_system_accounts
-      (ed_system_account_name, ed_system_account_employee,
-       ed_system_account_userid, ed_system_account_status,
-       ed_system_account_institute_code)
-     VALUES (?, ?, ?, 0, ?)`,
-    [username, employeeId, userId, institute.code]
+  const [access] = await connection.query(
+    "SELECT ed_user_access_id FROM eduall_user_access WHERE ed_user_access_usercode = ? LIMIT 1",
+    [accountId]
   );
-  await connection.query(
-    `INSERT INTO eduall_user_access
-      (ed_user_access_usercode, ed_user_access_pedagogicalarea,
-       ed_user_access_myinstitute, ed_user_access_portal,
-       ed_user_access_secretary, ed_user_access_configuration,
-       ed_user_access_finances, ed_user_access_administration,
-       ed_user_access_library, ed_user_access_transportation,
-       ed_user_access_system, ed_user_access_institute_code)
-     VALUES (?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ?)`,
-    [account.insertId, institute.code]
+  if (!access[0]) {
+    await connection.query(
+      `INSERT INTO eduall_user_access
+        (ed_user_access_usercode, ed_user_access_pedagogicalarea,
+         ed_user_access_myinstitute, ed_user_access_portal,
+         ed_user_access_secretary, ed_user_access_configuration,
+         ed_user_access_finances, ed_user_access_administration,
+         ed_user_access_library, ed_user_access_transportation,
+         ed_user_access_system, ed_user_access_institute_code)
+       VALUES (?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ?)`,
+      [accountId, institute.code]
+    );
+  }
+
+  const [hrAccounts] = await connection.query(
+    `SELECT ed_system_account_id
+       FROM eduall_system_accounts
+      WHERE ed_system_account_employee = ?
+        AND ed_system_account_institute_code = ?
+        AND ed_system_account_app_type = 'hr'
+        AND ed_system_account_deleted = 0
+      LIMIT 1`,
+    [employeeId, institute.code]
   );
+  if (!hrAccounts[0]) {
+    await connection.query(
+      `INSERT INTO eduall_system_accounts
+        (ed_system_account_name, ed_system_account_employee,
+         ed_system_account_userid, ed_system_account_status,
+         ed_system_account_institute_code, ed_system_account_app_type)
+       VALUES (?, ?, ?, 0, ?, 'hr')`,
+      [`${tenant.slug}-hr`, employeeId, userId, institute.code]
+    );
+  }
 }
 
 async function upsertPortalUser(connection, tenant, institute, role) {
@@ -242,7 +280,10 @@ async function upsertPortalUser(connection, tenant, institute, role) {
     `${tenant.name} ${role}`,
     `${tenant.code}-${role.toUpperCase()}`
   );
-  await upsertMembership(connection, institute, 0, userId);
+  const employeeId = role === "teacher"
+    ? await upsertEmployee(connection, { ...tenant, ...institute }, role, email)
+    : 0;
+  await upsertMembership(connection, institute, employeeId, userId);
 }
 
 async function main() {

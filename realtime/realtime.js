@@ -6,6 +6,7 @@ const { TokenExpiredError } = jwt;
 const { SOCKET_EVENTS } = require("./events");
 const { DATABASE } = require("../config/Database");
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
+const { requireUserTenantAccess } = require("../auth/tenantAccess");
 
 let ioRef = null;
 let scheduledPostTimer = null;
@@ -27,6 +28,26 @@ function userIdentity(sessionUser) {
     refreshToken:
       sessionUser.eduall_user_session_refreshToken || null,
   };
+}
+
+async function identityFromAccessToken(token) {
+  if (!token || !process.env.ACCESS_TOKEN_SECRET) return null;
+  try {
+    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    const userId = Number(decoded.cr_usercode);
+    const instituteCode = String(
+      decoded.tenantId || decoded.cr_institutecode || ""
+    ).trim();
+    if (!userId || !instituteCode) return null;
+    const access = await requireUserTenantAccess(userId, instituteCode);
+    return {
+      userId: access.userId,
+      instituteCode: access.instituteCode,
+      refreshToken: null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function roomMatchesIdentity(room, identity) {
@@ -234,9 +255,12 @@ function registerSocket(io) {
     if (socket.request && sharedSession && !socket.request.session) {
       socket.request.session = sharedSession;
     }
-    const identity = userIdentity(sharedSession?.user);
+    let identity = userIdentity(sharedSession?.user);
     if (!identity?.userId || !identity?.instituteCode || !identity?.refreshToken) {
-      return next(new Error("SOCKET_UNAUTHORIZED"));
+      identity = await identityFromAccessToken(socket.handshake.auth?.accessToken);
+      if (!identity) return next(new Error("SOCKET_UNAUTHORIZED"));
+      socket.data.identity = identity;
+      return next();
     }
     if (!process.env.REFRESH_TOKEN_SECRET) {
       return next(new Error("SOCKET_UNAUTHORIZED"));
@@ -265,7 +289,10 @@ function registerSocket(io) {
       next();
     } catch (error) {
       console.warn("[realtime:auth]", error.code || error.message);
-      next(new Error("SOCKET_UNAUTHORIZED"));
+      identity = await identityFromAccessToken(socket.handshake.auth?.accessToken);
+      if (!identity) return next(new Error("SOCKET_UNAUTHORIZED"));
+      socket.data.identity = identity;
+      return next();
     }
   });
 

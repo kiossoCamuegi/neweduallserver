@@ -12,6 +12,7 @@ const TENANT_ACCESS_SQL = `
     ON i.ed_institute_code = ?
    AND i.ed_institute_deleted = 0
    AND i.ed_institute_status = 1
+   AND i.ed_tenant_status = 'active'
   INNER JOIN eduall_institutes_licences l
     ON l.ed_institute_licence_instituteCode = i.ed_institute_code
    AND l.ed_institute_licence_startDate <= NOW()
