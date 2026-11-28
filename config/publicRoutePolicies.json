@@ -1,0 +1,15 @@
+{
+  "GET /": "public-platform",
+  "GET /token": "public-auth",
+  "GET /eduallgetuserimagebyuser/get/:EMAIL": "public-profile-image",
+  "POST /eduallusersaccountsignup/post": "public-auth",
+  "POST /login": "public-auth",
+  "POST /google-auth": "public-auth",
+  "POST /eduallpasswordupdate": "public-auth",
+  "POST /eduallpasswordreset": "public-auth",
+  "POST /edualluseraccountverificationcode/post": "public-auth",
+  "DELETE /logout": "public-auth",
+  "POST /edualldebugfeedback/post/": "public-feedback",
+  "GET /eduallgetpostsbyusercontactsandfollowers/get": "public-social",
+  "GET /eduallgetsinglecppagebycd/get/:CODE": "public-page"
+}

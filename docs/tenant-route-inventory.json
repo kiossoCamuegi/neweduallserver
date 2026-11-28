@@ -1,0 +1,6656 @@
+{
+  "generatedAt": "2026-11-28T19:37:03.021Z",
+  "total": 950,
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "policy": "public-platform",
+      "authenticated": false,
+      "line": 355
+    },
+    {
+      "method": "GET",
+      "path": "/token",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 359
+    },
+    {
+      "method": "POST",
+      "path": "/api/session/network-mode/:MODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 366
+    },
+    {
+      "method": "GET",
+      "path": "/api/session/network-mode",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 367
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/table",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 371
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-final-pautas/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 405
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-final-pautas/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 406
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-final-pautas/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 407
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-final-pautas/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 408
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-final-pautas/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 409
+    },
+    {
+      "method": "GET",
+      "path": "/eduallrfid/read/:code",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 413
+    },
+    {
+      "method": "POST",
+      "path": "/eduallrfid/assign/student/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 414
+    },
+    {
+      "method": "POST",
+      "path": "/eduallrfid/assign/employee/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 415
+    },
+    {
+      "method": "GET",
+      "path": "/eduallrfid/generate",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 416
+    },
+    {
+      "method": "POST",
+      "path": "/eduallrfid/log/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 417
+    },
+    {
+      "method": "GET",
+      "path": "/eduallrfid/logs/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 418
+    },
+    {
+      "method": "GET",
+      "path": "/eduallrfid/fullinfo/:code",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 421
+    },
+    {
+      "method": "GET",
+      "path": "/vendus/invoices",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 424
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsuspensions/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 430
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsuspensions/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 431
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsuspensions/lift/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 432
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallsuspensions/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 433
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsuspensions/check/:studentId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 434
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsuspensions/by-student/:studentId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 435
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsuspensions/getallsuspensions",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 436
+    },
+    {
+      "method": "GET",
+      "path": "/edualloldpayments/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 440
+    },
+    {
+      "method": "GET",
+      "path": "/edualloldpayment/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 441
+    },
+    {
+      "method": "POST",
+      "path": "/edualloldpaymentregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 442
+    },
+    {
+      "method": "PUT",
+      "path": "/edualloldpaymentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 443
+    },
+    {
+      "method": "PUT",
+      "path": "/edualloldpaymentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 444
+    },
+    {
+      "method": "GET",
+      "path": "/api/lessons",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 448
+    },
+    {
+      "method": "GET",
+      "path": "/api/lessons/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 449
+    },
+    {
+      "method": "POST",
+      "path": "/api/lessons/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 450
+    },
+    {
+      "method": "PUT",
+      "path": "/api/lessons/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 451
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/lessons/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 452
+    },
+    {
+      "method": "GET",
+      "path": "/news/videos",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 457
+    },
+    {
+      "method": "POST",
+      "path": "/news/videos",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 458
+    },
+    {
+      "method": "PUT",
+      "path": "/news/videos/:ID/seen",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 459
+    },
+    {
+      "method": "GET",
+      "path": "/news/unseen/latest",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 460
+    },
+    {
+      "method": "GET",
+      "path": "/eduallusersaccounts/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 464
+    },
+    {
+      "method": "GET",
+      "path": "/students/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 465
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcheckexistentuseraccountemail/:EMAIL",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 466
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleuserdata/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 467
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetuserimagebyuser/get/:EMAIL",
+      "policy": "public-profile-image",
+      "authenticated": false,
+      "line": 468
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcurrentuserdata/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 469
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsearchusers/search/:TEXT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 470
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetuseraccess/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 471
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglesystemuseracccount/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 472
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinstituteuseraccountsget/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 473
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryloans/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 479
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryloans/kpis",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 480
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryloans/active/:USER_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 481
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryloans/history/:USER_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 482
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryloans/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 483
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryloans/return/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 484
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryloans/renew/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 485
+    },
+    {
+      "method": "DELETE",
+      "path": "/edualllibraryloans/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 486
+    },
+    {
+      "method": "GET",
+      "path": "/filemanager/folders",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 489
+    },
+    {
+      "method": "GET",
+      "path": "/filemanager/contents",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 490
+    },
+    {
+      "method": "GET",
+      "path": "/filemanager/contents/:FOLDER_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 491
+    },
+    {
+      "method": "GET",
+      "path": "/filemanager/download/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 492
+    },
+    {
+      "method": "GET",
+      "path": "/filemanager/stats",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 493
+    },
+    {
+      "method": "POST",
+      "path": "/filemanager/folders",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 494
+    },
+    {
+      "method": "POST",
+      "path": "/filemanager/upload",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 495
+    },
+    {
+      "method": "POST",
+      "path": "/filemanager/paste",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 496
+    },
+    {
+      "method": "PUT",
+      "path": "/filemanager/rename/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 497
+    },
+    {
+      "method": "DELETE",
+      "path": "/filemanager/delete",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 498
+    },
+    {
+      "method": "POST",
+      "path": "/eduallusersaccountsignup/post",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 503
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 504
+    },
+    {
+      "method": "POST",
+      "path": "/google-auth",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 505
+    },
+    {
+      "method": "POST",
+      "path": "/eduallpasswordupdate",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 506
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallchnagecurrentuserpassword/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 507
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallchangecurrentuserinformation/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 508
+    },
+    {
+      "method": "PUT",
+      "path": "/edualluseraccountupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 509
+    },
+    {
+      "method": "PUT",
+      "path": "/edualluserinstituteaccountdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 510
+    },
+    {
+      "method": "PUT",
+      "path": "/edualluserinstituteaccountupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 511
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallprofilepictureupdate/update/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 512
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallprofilecoverimageupdate/update/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 513
+    },
+    {
+      "method": "POST",
+      "path": "/eduallpasswordreset",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 514
+    },
+    {
+      "method": "POST",
+      "path": "/edualluseraccountverificationcode/post",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 515
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallchangecurrentuserpassword",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 516
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentconfirmenrollmentpayment/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 519
+    },
+    {
+      "method": "POST",
+      "path": "/eduallinstituteuseraccountregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 520
+    },
+    {
+      "method": "DELETE",
+      "path": "/logout",
+      "policy": "public-auth",
+      "authenticated": false,
+      "line": 525
+    },
+    {
+      "method": "GET",
+      "path": "/eduallacademicyeartermdates/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 538
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallacademicyeartermdates/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 539
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgetperformancemap/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 542
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsaveperformancemap/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 543
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsavedperformancemaps/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 544
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleperformancemap/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 545
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeleteperformancemap/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 546
+    },
+    {
+      "method": "POST",
+      "path": "/eduallbulkstudentaccounts/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 552
+    },
+    {
+      "method": "POST",
+      "path": "/eduallresetstudentaccountpassword/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 553
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudenttransfer/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 556
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudenttransferstatus/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 557
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudenttransferhistory/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 558
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentstransferred/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 559
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentclassupdate/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 562
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentbulkupdate/put",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 563
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentdropout/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 564
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentsapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 565
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudentapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 566
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentsbyclass/:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 567
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentspassengersbyclass/:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 568
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinstitutestudentsbycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 569
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglestudentbycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 570
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentbyidenitycard/get/:IDENTITITYCARD",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 571
+    },
+    {
+      "method": "GET",
+      "path": "/eduallenrollmentconfirmations/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 572
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleenrollmentconfirmation/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 573
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetenrollmentconfirmationbycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 574
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentenrollments/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 575
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleenrolledstudent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 576
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleenrolledstudentbycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 577
+    },
+    {
+      "method": "GET",
+      "path": "/edualldeclarations/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 583
+    },
+    {
+      "method": "POST",
+      "path": "/edualldeclarationregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 584
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingledeclaration/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 585
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeclarationdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 586
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeclarationupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 587
+    },
+    {
+      "method": "GET",
+      "path": "/eduallscipubget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 590
+    },
+    {
+      "method": "POST",
+      "path": "/eduallscipubregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 591
+    },
+    {
+      "method": "GET",
+      "path": "/eduallscipubsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 592
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallscipubdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 593
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallscipubupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 594
+    },
+    {
+      "method": "GET",
+      "path": "/eduallemails/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 600
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcalendarevents/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 603
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglecalendarevent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 604
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcalendarevenregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 607
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcalendareventdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 608
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdatecalendarevent/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 609
+    },
+    {
+      "method": "GET",
+      "path": "/eduallclassapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 612
+    },
+    {
+      "method": "PATCH",
+      "path": "/eduallclassapi/transport/updateall",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 613
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleclassapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 614
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleclassdata/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 615
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 618
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallclassdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 619
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallclassupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 620
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassapi/wizard/preview",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 621
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassapi/wizard/confirm",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 622
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassapi/ai/suggest",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 623
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassapi/ai/confirm",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 624
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-qualifications-statement/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 629
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-qualifications-statement/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 630
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-qualifications-statement/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 631
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-qualifications-statement/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 632
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-qualifications-statement/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 633
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-transfer-guides/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 636
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-transfer-guides/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 637
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-transfer-guides/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 638
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-transfer-guides/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 639
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-transfer-guides/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 640
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-certificates/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 643
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-certificates/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 644
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-certificates/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 645
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-certificates/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 646
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-certificates/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 647
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentexamnotesupsertbulk/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 652
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentfeaturednotesupsertbulk/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 654
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallnotesbyclasssubject/:CLASS,:SUBJECT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 656
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-deleted-items/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 661
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-deleted-items/get-by-type/:TYPE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 662
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-deleted-items/restore/:ITEMID/:ITEMTYPE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 663
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-deleted-items/hard-delete/:ITEMID/:ITEMTYPE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 664
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcoursesapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 671
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglecoursesapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 672
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcourseregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 675
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcoursedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 676
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcourseupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 677
+    },
+    {
+      "method": "GET",
+      "path": "/eduallacademicyearapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 680
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleacademicyearapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 681
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentoldclassesapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 682
+    },
+    {
+      "method": "POST",
+      "path": "/eduallacademicyeargisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 686
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallacademicyeardelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 687
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallacademicyearupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 688
+    },
+    {
+      "method": "GET",
+      "path": "/eduallclassroomapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 691
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleclassroomapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 692
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclassroomregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 695
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallclassroomdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 696
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallclassroomupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 697
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcicleregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 702
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcicledelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 703
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcicleupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 704
+    },
+    {
+      "method": "GET",
+      "path": "/eduallciclesapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 705
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglecicle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 706
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsubjectsapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 709
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglesubject/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 710
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsubjectregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 711
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsubjectdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 712
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsubjectupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 713
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclass/add-subject",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 714
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclass/remove-subject",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 715
+    },
+    {
+      "method": "GET",
+      "path": "/eduallclasses/subjects/byclass2/:classID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 716
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclass/toggle-key-subject",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 717
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclass/update-subject-average",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 718
+    },
+    {
+      "method": "POST",
+      "path": "/eduallclass/update-subject-behavior",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 719
+    },
+    {
+      "method": "GET",
+      "path": "/edualldebugfeedback/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 724
+    },
+    {
+      "method": "GET",
+      "path": "/edualldebugfeedback/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 725
+    },
+    {
+      "method": "POST",
+      "path": "/edualldebugfeedback/post/",
+      "policy": "public-feedback",
+      "authenticated": false,
+      "line": 726
+    },
+    {
+      "method": "DELETE",
+      "path": "/edualldebugfeedback/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 727
+    },
+    {
+      "method": "GET",
+      "path": "/eduallservicesapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 733
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleserviceapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 734
+    },
+    {
+      "method": "POST",
+      "path": "/eduallserviceregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 737
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallservicedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 738
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallserviceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 739
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdateservicediscount/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 740
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeepaymentsapi/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 744
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeepaymentsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 745
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeepaymentcheckpaidmonth/:MONTH,:STUDENTCODE,:SERVICE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 746
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudentfeepayment/get/:STUDENTCODE,:ACADEMICYEAR",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 747
+    },
+    {
+      "method": "GET",
+      "path": "/eduallGetAllClassesPaymentsStatus/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 748
+    },
+    {
+      "method": "GET",
+      "path": "/eduallGetAllClassestransportaymentsStatus/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 749
+    },
+    {
+      "method": "GET",
+      "path": "/eduallGetAllClasstransportaymentsStatus/get/:classId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 750
+    },
+    {
+      "method": "GET",
+      "path": "/eduallGetAllClassfeepaymentsStatus/get/:classId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 751
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeepayments/get/student/:studentCode",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 752
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeepayments/get/student/rfid/:rfidCode",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 753
+    },
+    {
+      "method": "GET",
+      "path": "/eduallbordereaucheck/get/:NUMBER",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 756
+    },
+    {
+      "method": "GET",
+      "path": "/eduallbordereaudetail/get/:NUMBER",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 757
+    },
+    {
+      "method": "POST",
+      "path": "/eduallbordereausetvalue/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 758
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-grade-history/get/:STUDENT_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 762
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-grade-history/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 763
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-grade-history/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 764
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduall-grade-history/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 765
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterservicepayment/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 775
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallservicepaymentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 776
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallservicepaymentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 777
+    },
+    {
+      "method": "GET",
+      "path": "/eduallservicepaymentsapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 778
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleservicepaymentapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 779
+    },
+    {
+      "method": "GET",
+      "path": "/eduallservicestudentpayments/get/:STUDENTID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 780
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallservicedeleteservice/delete/:SERVICEID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 781
+    },
+    {
+      "method": "GET",
+      "path": "/eduallservicegeneratereceipt/:PAYMENTCODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 782
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeepaymentsdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 785
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeepaymentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 786
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterfeepayment/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 787
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeeimport/single",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 788
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeeimport/batch",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 789
+    },
+    {
+      "method": "GET",
+      "path": "/eduallacademiclevelsapi/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 794
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleacademiclevelsapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 795
+    },
+    {
+      "method": "GET",
+      "path": "/eduallacademiclevelsapibygender/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 796
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteracademiclevel/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 799
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallacademicleveldelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 800
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallacademiclevelupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 801
+    },
+    {
+      "method": "GET",
+      "path": "/api/vendus/invoices/:id/pdf",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 805
+    },
+    {
+      "method": "GET",
+      "path": "/eduallprovidersapi/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 810
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleprovider/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 811
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterprovider/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 814
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproviderdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 815
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproviderupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 816
+    },
+    {
+      "method": "GET",
+      "path": "/edualltimings/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 819
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingletiming/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 820
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetclasstimings/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 821
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistertiming/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 824
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltimingdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 825
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltimingupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 826
+    },
+    {
+      "method": "GET",
+      "path": "/eduallschoolsofprovenance/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 829
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleschoolofprovenance/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 830
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterschoolofprovenance/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 833
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallschoolofprovenancedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 834
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallschoolofprovenanceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 835
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterinstitutecontact/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 839
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinstitutecontacts/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 841
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcontactmessagebycontactemail/get/:EMAIL",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 842
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglecontact/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 843
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcontactdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 845
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcontactupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 846
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistetransportpayment/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 849
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportpaymentsapi/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 851
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportpaymentsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 852
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportpaymentcheckpaidmonth/:MONTH,:STUDENTCODE,:YEAR",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 854
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudenttransportpayment/get/:PASSENGERCODE,:ACADEMICYEAR",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 855
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudenttransportpaymentsbycode/get/:STUDENTCODE,:ACADEMICYEAR",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 856
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudenttransportpayment/get/rfid/:RFIDCODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 857
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportpaymentsdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 859
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportpaymentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 860
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetjobtitles/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 863
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglejobtitle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 864
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcoinsapi/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 867
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistercoins/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 868
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcoindelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 869
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglecoinget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 870
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcoinupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 871
+    },
+    {
+      "method": "POST",
+      "path": "/eduallproductsregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 874
+    },
+    {
+      "method": "GET",
+      "path": "/eduallproductsapi/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 875
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleproductapi/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 876
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproductdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 877
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproductupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 878
+    },
+    {
+      "method": "GET",
+      "path": "/eduallemployeesget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 881
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetemployeebyjobtitle/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 882
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglemployee/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 883
+    },
+    {
+      "method": "POST",
+      "path": "/eduallemployeeregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 885
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallemployeedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 886
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallemployeeupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 887
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleuserandemployeedata/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 889
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetteachersubjects/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 892
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleteachersubjects/get/:CODE,:ID,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 893
+    },
+    {
+      "method": "GET",
+      "path": "/eduallGetSingleTeacherSubjectById/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 894
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterteachersubject/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 896
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallteachersubjectdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 897
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallteachersubjects/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 899
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallteachertimings/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 900
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterteachersubject/bulk/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 903
+    },
+    {
+      "method": "POST",
+      "path": "/eduallteachertimingregister/bulk/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 904
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterteacherassignments/bulk/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 905
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallteachersubjectupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 907
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallteachertimingupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 908
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarybooks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 911
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibrarybookregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 912
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibrarybook/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 913
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarybookdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 914
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarybookupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 915
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybookmove/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 916
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybooksreorder/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 917
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplares/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 922
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplares/book/:BOOK_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 923
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplar/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 924
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplarscan/get/:code",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 925
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryexemplarregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 926
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryexemplardelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 927
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryexemplarUpdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 928
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryexemplarRFID/rfid/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 929
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplarqr/regenerate/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 930
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryexemplarRFID/generate",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 931
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryRFIDmovements/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 934
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryRFIDmovements/kpis",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 935
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryRFIDmovements/exemplar/:EXEMPLAR_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 936
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryRFIDmovements/anomalies",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 937
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryRFIDmovements/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 938
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryRFIDmovements/batch",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 939
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryRFIDmovements/resolve/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 940
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryRFIDmovements/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 941
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryRFIDantennas/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 944
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryRFIDantennas/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 945
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryRFIDantennas/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 946
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryRFIDantennas/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 947
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfilesregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 955
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleuserfiles/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 956
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfiledelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 957
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglestudentoldclasses/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 960
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterstudentoldclass/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 961
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudenttransferenceregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 964
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudenttransferences/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 965
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudenttransference/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 966
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudenttransferencedelete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 968
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudenttransferenceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 969
+    },
+    {
+      "method": "POST",
+      "path": "/edualltitlesandheadersregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 972
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingletitleandheader/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 973
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgettitlesandheaders/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 974
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltitleandheaderdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 975
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltitleandheaderupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 976
+    },
+    {
+      "method": "POST",
+      "path": "/eduallenrolloperationregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 979
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleenrolloperation/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 980
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetenrolloperations/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 981
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallenrolloperationdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 982
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallenrolloperationupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 983
+    },
+    {
+      "method": "GET",
+      "path": "/eduallparents/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 986
+    },
+    {
+      "method": "POST",
+      "path": "/eduallparentregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 987
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleparent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 988
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallparentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 989
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallparenteupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 990
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryauthor/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 993
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryauthorregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 994
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibraryauthor/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 995
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryauthordelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 996
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryauthorupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 997
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentenrollmentregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1000
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglestudentenrollment/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1001
+    },
+    {
+      "method": "GET",
+      "path": "/eduallchecksinglestudentenrollment/get/:STUDENT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1002
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentenrollmentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1003
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentenrollmentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1004
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarypublishers/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1007
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibrarypublisherregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1008
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibrarypublisher/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1009
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarypublisherdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1010
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarypublisherupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1011
+    },
+    {
+      "method": "GET",
+      "path": "/edualldeclarationrequests/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1014
+    },
+    {
+      "method": "POST",
+      "path": "/edualldeclarationrequestregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1015
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingledeclarationrequest/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1016
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeclarationrequestdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1017
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeclarationrequestupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1018
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarytypeofbooks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1021
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibrarytypeofbookregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1022
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibrarytypeofbook/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1023
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarytypeofbookdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1024
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarytypeofbookupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1025
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarytypecategories/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1028
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibrarycategoryregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1029
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibrarycategory/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1030
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarycategorydelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1031
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarycategoryupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1032
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarycollectiongetall/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1038
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibrarycollectionregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1039
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibrarygetsinglecollection/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1040
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibrarydeletecollection/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1041
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryupdatecollection/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1042
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryborrowedbooks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1045
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryborrowbookregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1046
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglelibraryborrowedbook/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1047
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryborrowedbookdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1048
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryborrowedbookupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1049
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeedbacks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1052
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeedbackregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1053
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglefeedback/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1054
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleusersfeedbacks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1055
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeedbackdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1056
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeedbackupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1057
+    },
+    {
+      "method": "GET",
+      "path": "/eduallquarterlynotes/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1061
+    },
+    {
+      "method": "POST",
+      "path": "/eduallquarterlynotesregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1062
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsemester-notes/list/:SEMESTER/:SUBJECT/:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1067
+    },
+    {
+      "method": "GET",
+      "path": "/eduallquarterly-notes/list/:QUARTER/:SUBJECT/:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1068
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsemester-notes/upsert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1069
+    },
+    {
+      "method": "POST",
+      "path": "/eduallquarterly-notes/upsert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1070
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynote/get/:STUDENTCODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1073
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynotebyqrtsubcls/get/:QUARTER,:SUBJECT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1074
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynotebyqrtsubstdqrttyp/get/:SUBJECT,:STUDENT,:QUARTER,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1075
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynotebyqrtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:QUARTER,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1076
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynotebysubcls/get/:SUBJECT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1077
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallquarterlynoteupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1078
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallquarterlynotedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1079
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglequarterlynotebyid/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1080
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetnotesbyclassandsubjects/get/:SUBJECT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1081
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinstitutes/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1086
+    },
+    {
+      "method": "POST",
+      "path": "/eduallinstituteregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1087
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleinstitute/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1088
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallinstituteupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1089
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsemesternotesbysubclasssm/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1097
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglesemesternotebysemsubcls/get/:SEMESTER,:SUBJECT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1098
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsinglesemesternotebysmtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:SEMESTER,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1099
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsemesternotebyid/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1100
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentsemesternotesbyclassandsemester/get/:STUDENT,:SEMESTER,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1101
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudent/all-subjects-notes/:student_id/:class_id/:semester",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1102
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/notes/all-by-trimester/:semester",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1103
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglestudentsemesternote/:STUDENTCODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1104
+    },
+    {
+      "method": "GET",
+      "path": "/eduallclasses/subjects/byclass/:classID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1105
+    },
+    {
+      "method": "GET",
+      "path": "/eduallclasses/subjects/byclass2/:classID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1107
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistersemesternotes/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1110
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsemesternotesupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1111
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsemesternotesdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1112
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentexamscorebyclassubject/:SUBJECT,:STUDENT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1115
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentexamscoreregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1116
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentexamscoreupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1117
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentexamscoredelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1118
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentfeaturedscorebyclassubject/:SUBJECT,:STUDENT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1122
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentfeaturedscorebyclassubject/:SUBJECT,:STUDENT,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1123
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentfeaturedscoreregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1126
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentfeaturedscoreupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1127
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentfeaturedscoredelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1128
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentfeaturedscores/bulk",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1131
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallstudentsattendance/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1143
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentsattendancebyteacher/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1144
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentattendancebyteacherclassandsub/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1145
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglestudentattendance/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1146
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallstudentattendance/get/:CODE,:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1147
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentattendancebyclqrtsubjstcode/get/:CLASS,:SUBJECT,:STUDENT,:QRT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1148
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentattendancedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1150
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentattendanceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1151
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentattendanceregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1152
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcheckexistentstudentattendance/get/:CLASS,:SUBJECT,:STUDENT,:TIME,:DATE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1153
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallteachertiming/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1161
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleteachertiming/get/:ID,:CODE,:CLASS,:SUBJECT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1162
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetteachertimingbyclasssub/get/:SUBJECT,:CLASS,:CODE,:ID/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1163
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeleteteachertiming/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1164
+    },
+    {
+      "method": "POST",
+      "path": "/eduallteachertimingregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1165
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterctnavlpoint/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1172
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetctnavlpointsbysubclass/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1173
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallgetctnavlpointsbysubclass/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1174
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallgetctnavlpointsbysubclass/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1175
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglectnavlpoints/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1176
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalltasksandprojects/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1183
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgettasksandprojectsbycreator/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1184
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingletaskandproject/get/:ID/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1185
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcreatenewtaskandproject/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1186
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsingletaskandproject/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1187
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgettaskandprojectmembers/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1189
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistertaskandprojectmember/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1190
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltaskandprojectdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1191
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetlessonssectionbygroup/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1198
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglelessonssection/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1199
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcreatelessonsection/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1200
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessonsectionupdateposition/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1201
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessonsectionupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1202
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessonsectiondelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1203
+    },
+    {
+      "method": "GET",
+      "path": "/edualllessonsectionbygroupcode/:GROUP",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1204
+    },
+    {
+      "method": "GET",
+      "path": "/edualllessonsectionbycreator/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1206
+    },
+    {
+      "method": "GET",
+      "path": "/edualllessoncontent/tree/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1209
+    },
+    {
+      "method": "POST",
+      "path": "/edualllessoncontent/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1210
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessoncontent/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1211
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessoncontent/done/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1212
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessoncontent/move/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1213
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessoncontent/reorder/:parent_type/:parent_code",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1214
+    },
+    {
+      "method": "POST",
+      "path": "/edualllessoncontent/upload/video",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1215
+    },
+    {
+      "method": "POST",
+      "path": "/edualllessoncontent/upload/poster",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1216
+    },
+    {
+      "method": "POST",
+      "path": "/edualllessoncontent/files/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1221
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllessoncontent/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1222
+    },
+    {
+      "method": "GET",
+      "path": "/edualllessoncontent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1227
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallemployeesattendence/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1235
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetemployeeattendencebycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1236
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleemployeeattendence/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1237
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteremployeeattendence/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1238
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallemployeeattendencedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1239
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallemployeeattendenceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1240
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-employee-attendance/report",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1241
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-employee-attendance/report/export/excel",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1242
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalldepartments/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1245
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingledepartment/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1246
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterdepartment/insert/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1247
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdatedepartment/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1248
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallddeletedepartment/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1249
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetlessonreviewsbylessonid/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1256
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetCommentsDatabyidandtype/:ID,:TYPE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1257
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetCommentsrepliesbyid/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1258
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetCommentssubrepliesbyid/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1259
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcommentreactionbyidandtype/:ID,:TYPE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1260
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportrouteregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1266
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportroutesget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1267
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsinglerouteget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1268
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportroutedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1269
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportrouteupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1270
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportpassengerregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1273
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportpassengerget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1274
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsinglepassengerget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1275
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportpassengerdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1276
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportpassengerupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1277
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetpassengerbystudentcode/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1278
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportvehicleregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1281
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportvehicleget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1282
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsinglevehicleget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1283
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportvehicledelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1284
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportvehicleupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1285
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportmaintenanceeregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1288
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportmaintenanceget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1289
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsinglemaintenanceget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1290
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportmaintenancedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1291
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportmainenanceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1292
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportstopsregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1295
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportstopsget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1296
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsinglestopget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1297
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportstopsdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1298
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportstopupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1299
+    },
+    {
+      "method": "POST",
+      "path": "/edualltransportdriverregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1302
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportdriversget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1303
+    },
+    {
+      "method": "GET",
+      "path": "/edualltransportsingledriverget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1304
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportsdriverdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1305
+    },
+    {
+      "method": "PUT",
+      "path": "/edualltransportdriverupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1306
+    },
+    {
+      "method": "POST",
+      "path": "/edualldigitalcontentregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1311
+    },
+    {
+      "method": "GET",
+      "path": "/edualldigitalcontentsget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1312
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingledigitalcontentget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1313
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldigitalcontentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1314
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldigitalcontentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1315
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglefinebyservice/get/:SERVICE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1321
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetservicefines/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1322
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfineupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1323
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfinedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1324
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglefine/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1325
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfineregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1326
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterrequest/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1332
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetrequests/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1333
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallrequestupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1334
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglerequest/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1335
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallrequestdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1336
+    },
+    {
+      "method": "POST",
+      "path": "/edualladsregister/post/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1341
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingeralbums/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1342
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetfaculties/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1347
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglefaculty/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1348
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterfaculty/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1349
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfacultydelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1350
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfacultyupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1351
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallservicepaymentdeleteinvoice/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1355
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1362
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1363
+    },
+    {
+      "method": "POST",
+      "path": "/eduallibraryfines/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1364
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfines/pay/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1365
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfines/exempt/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1366
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfines/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1367
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/kpis",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1368
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/dashboard",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1369
+    },
+    {
+      "method": "POST",
+      "path": "/eduallibraryfines/preview",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1370
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfinerules/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1371
+    },
+    {
+      "method": "POST",
+      "path": "/eduallibraryfinerules/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1372
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfinerules/update/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1373
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfinerules/toggle/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1374
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfinerules/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1375
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfineexclusions/get/:ruleId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1376
+    },
+    {
+      "method": "POST",
+      "path": "/eduallibraryfineexclusions/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1377
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfineexclusions/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1378
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/users/search",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1379
+    },
+    {
+      "method": "GET",
+      "path": "/eduallibraryfines/loans/search",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1380
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallibraryfines/engine/run",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1381
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryloans/edit/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1382
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleinstitute/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1389
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdateinstitute/update/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1390
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleinstitutebycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1391
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcurentuserinstitute/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1392
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallinstitutes/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1393
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinstitutelicencestatus/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1396
+    },
+    {
+      "method": "POST",
+      "path": "/eduallupdatecurrentinstitutecode/post/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1397
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleuserinstitutes/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1403
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleuserinstitutesteacheraccounts/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1404
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalluserinstitutes/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1405
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteruserinstitutes/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1406
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleuserinstitutes/getx/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1407
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdateuserinstitutes/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1408
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeleteuserinstitutes/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1409
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterunifiedaccount/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1412
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregistermanager/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1413
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallappaccounts/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1414
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalldashboardaccounts/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1415
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeleteappaccount/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1416
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdatedashboardaccess/update/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1417
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetavailableapps/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1418
+    },
+    {
+      "method": "GET",
+      "path": "/eduall_library_access/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1421
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall_library_access/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1422
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduall_library_access/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1423
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinstituteapps/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1427
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterinstituteapp/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1428
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeleteinstituteapp/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1429
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservationsmy/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1433
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryreservationssimple/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1434
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservations/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1437
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservationskpis/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1438
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservationschart/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1439
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservationsbooksavailable/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1440
+    },
+    {
+      "method": "GET",
+      "path": "/edualllibraryreservationshistory/get/:USER_ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1441
+    },
+    {
+      "method": "POST",
+      "path": "/edualllibraryreservationsregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1442
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryreservationsconfirm/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1443
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryreservationscancel/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1444
+    },
+    {
+      "method": "PUT",
+      "path": "/edualllibraryreservationsdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1445
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleuserchilds/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1455
+    },
+    {
+      "method": "GET",
+      "path": "/api/library/users",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1456
+    },
+    {
+      "method": "POST",
+      "path": "/api/libraryAccess/:userid",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1457
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall/library/reader/:accessId/reset-password",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1460
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall/library/reader/email/:email/reset-password",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1461
+    },
+    {
+      "method": "GET",
+      "path": "/eduallchecksingleuserchild/get/:USERCODE,:STUDENTCODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1465
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetuserchilds/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1466
+    },
+    {
+      "method": "POST",
+      "path": "/edualluserchildregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1469
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetuserparentsacccountsbyinstitute/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1470
+    },
+    {
+      "method": "PUT",
+      "path": "/edualluserchildaccountdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1471
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentexamcalendarregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1478
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentexamcalendarget/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1481
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentexamcalendargetsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1482
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentexamcalendargetbyclass/get/:CLASS",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1483
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentexamcalendarupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1485
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentexamcalendardelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1486
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcurrentuserconnections/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1492
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcreatechatmessage/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1493
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetchatmessagesbycontact/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1494
+    },
+    {
+      "method": "POST",
+      "path": "/edualluserstudentaccountregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1500
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleuserstudentaccountsget/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1502
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleuserstudentaccountsgetbystudent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1503
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleuserstudentaccountsgetbystudent/workspaces/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1504
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetuserstudentsaccounts/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1505
+    },
+    {
+      "method": "PUT",
+      "path": "/edualluserstudentsaccountdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1507
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentbehaviorregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1513
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetstudentbehaviorbystudentcode/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1514
+    },
+    {
+      "method": "POST",
+      "path": "/eduallpublicationregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1520
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetpostforcurrentuser/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1522
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcurrentuiserposts/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1523
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetpostsbyusercontactsandfollowers/get",
+      "policy": "public-social",
+      "authenticated": false,
+      "line": 1524
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsendemail/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1530
+    },
+    {
+      "method": "POST",
+      "path": "/eduallchangeserverinternetstatus/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1531
+    },
+    {
+      "method": "POST",
+      "path": "/addalbum",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1532
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstartfollowinginstitute/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1538
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcheckiffollowinginstitute/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1539
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinstitutefollowers/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1541
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinstitutessearch/search/:TEXT",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1543
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmakeusercontactrequest/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1549
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcheckifuserisacontact/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1550
+    },
+    {
+      "method": "POST",
+      "path": "/eduallprofilepageregistervisitor/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1551
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglecppagebycd/get/:CODE",
+      "policy": "public-page",
+      "authenticated": false,
+      "line": 1557
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetaccounts_payable_and_receivable/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1563
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleaccount_payable_and_receivable/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1564
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteraccount_payable_and_receivable/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1565
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallaccount_payable_and_receivabledelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1566
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallaccount_payable_and_receivableupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1567
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetproduct_category/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1573
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleproduct_category/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1574
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterproduct_category/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1575
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproduct_categorydelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1576
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallproduct_categoryupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1577
+    },
+    {
+      "method": "GET",
+      "path": "/edualladmissionstudents/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1583
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteradmissionstudent/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1584
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleadmissionstudent/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1585
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionstudentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1586
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionstudentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1587
+    },
+    {
+      "method": "GET",
+      "path": "/edualladmissionexams/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1593
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteradmissionexam/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1594
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleadmissionexam/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1595
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionexamdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1596
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionexamupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1597
+    },
+    {
+      "method": "GET",
+      "path": "/edualladmissionexamsubjects/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1603
+    },
+    {
+      "method": "GET",
+      "path": "/edualladmissionexamsubjectsbyexam/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1604
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteradmissionexamsubject/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1605
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionexamsubjectdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1606
+    },
+    {
+      "method": "GET",
+      "path": "/edualladmissionresults/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1612
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisteradmissionresult/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1613
+    },
+    {
+      "method": "GET",
+      "path": "/eduallsingleadmissionresult/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1614
+    },
+    {
+      "method": "PUT",
+      "path": "/edualladmissionresultdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1615
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-bulletin-history/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1619
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-bulletin-history/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1620
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-bulletin-history/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1621
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-bulletin-history/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1622
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-bulletin-history/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1623
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsmscredits/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1630
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallsentsms/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1631
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsendsmsmessage/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1632
+    },
+    {
+      "method": "POST",
+      "path": "/eduallresendsmsmessage/post/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1633
+    },
+    {
+      "method": "POST",
+      "path": "/eduallsendemailmessage/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1634
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallsentemails/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1635
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetallproductsales/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1641
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterproductssales/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1642
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglesale/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1643
+    },
+    {
+      "method": "PUT",
+      "path": "/edualldeletesale/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1644
+    },
+    {
+      "method": "POST",
+      "path": "/eduallinvoicecoderegsiterandreturn/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1650
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgenerateSAFT/create",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1651
+    },
+    {
+      "method": "POST",
+      "path": "/eduall_register_newcustomer/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1657
+    },
+    {
+      "method": "GET",
+      "path": "/eduall_mn_getallinstitutes/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1658
+    },
+    {
+      "method": "GET",
+      "path": "/eduall_mn_getstatebycountry/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1659
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetcurrentinstituteauditory/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1665
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/dashboard/summary",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1667
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/goals",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1668
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/goals",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1669
+    },
+    {
+      "method": "PUT",
+      "path": "/api/principal-portal/goals/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1670
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/principal-portal/goals/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1671
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/approvals",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1672
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/approvals/:id/approve",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1673
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/approvals/:id/reject",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1674
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/approvals/:id/request-clarification",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1675
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/audit-log",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1676
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/insights",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1677
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/approval-rules",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1678
+    },
+    {
+      "method": "PUT",
+      "path": "/api/principal-portal/approval-rules/:key",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1679
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/announcements",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1680
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/announcements",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1681
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/agenda",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1682
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/agenda",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1683
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/preferences",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1684
+    },
+    {
+      "method": "PUT",
+      "path": "/api/principal-portal/preferences",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1685
+    },
+    {
+      "method": "GET",
+      "path": "/api/principal-portal/documents",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1686
+    },
+    {
+      "method": "POST",
+      "path": "/api/principal-portal/documents/:id/sign",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1687
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinvoicedoc/:id/pdf",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1689
+    },
+    {
+      "method": "GET",
+      "path": "/vendus-saft/:year/:month",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1690
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcreateinvoice",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1691
+    },
+    {
+      "method": "GET",
+      "path": "/vendus-config",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1692
+    },
+    {
+      "method": "PUT",
+      "path": "/vendus-config",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1693
+    },
+    {
+      "method": "GET",
+      "path": "/vendus-payment-methods",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1694
+    },
+    {
+      "method": "POST",
+      "path": "/vendus-payment-methods",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1695
+    },
+    {
+      "method": "DELETE",
+      "path": "/vendus-payment-methods/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1696
+    },
+    {
+      "method": "POST",
+      "path": "/eduallparentkids/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1702
+    },
+    {
+      "method": "GET",
+      "path": "/eduallparentkidsstudents/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1703
+    },
+    {
+      "method": "GET",
+      "path": "/eduallparentkidsparents/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1704
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallparentkids/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1705
+    },
+    {
+      "method": "POST",
+      "path": "/eduallparentkids/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1716
+    },
+    {
+      "method": "GET",
+      "path": "/eduallparentkidsstudents/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1717
+    },
+    {
+      "method": "GET",
+      "path": "/eduallparentkidsparents/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1718
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallparentkids/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1719
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterlessonplan",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1730
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetlessonplans/:classId/:subjectId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1731
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalllessonplansadmin",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1732
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsinglelessonplan/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1733
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdatelessonplan/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1734
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallupdateschoolnotes/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1735
+    },
+    {
+      "method": "DELETE",
+      "path": "/edualldeletelessonplan/:ID ",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1736
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgeminiiarequest/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1748
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgeminiallconversations",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1749
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallpedagogyrestriction/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1755
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetquarterpermittions/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1756
+    },
+    {
+      "method": "GET",
+      "path": "/edualllistallteacherrestrictions/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1757
+    },
+    {
+      "method": "GET",
+      "path": "/eduallquarterlyminipauta/:class/:quarter/:student?",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1760
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentmtby3quarters/get/:class/:student",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1761
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallsinglequarterlynotedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1762
+    },
+    {
+      "method": "GET",
+      "path": "/pauta/final/mini/:class",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1763
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-final-mini-pauta-exam-resource/:class",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1764
+    },
+    {
+      "method": "GET",
+      "path": "/pauta/minipauta-exame-disciplina/:class",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1765
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetalllexamclasses/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1766
+    },
+    {
+      "method": "POST",
+      "path": "/api/classrooms/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1780
+    },
+    {
+      "method": "POST",
+      "path": "/api/classrooms/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1781
+    },
+    {
+      "method": "POST",
+      "path": "/api/students/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1784
+    },
+    {
+      "method": "POST",
+      "path": "/api/students/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1785
+    },
+    {
+      "method": "POST",
+      "path": "/api/academic-level/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1788
+    },
+    {
+      "method": "POST",
+      "path": "/api/academic-level/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1789
+    },
+    {
+      "method": "POST",
+      "path": "/api/academic-year/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1792
+    },
+    {
+      "method": "POST",
+      "path": "/api/academic-year/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1793
+    },
+    {
+      "method": "POST",
+      "path": "/api/accounts/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1796
+    },
+    {
+      "method": "POST",
+      "path": "/api/accounts/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1797
+    },
+    {
+      "method": "POST",
+      "path": "/api/cicles/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1800
+    },
+    {
+      "method": "POST",
+      "path": "/api/cicles/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1801
+    },
+    {
+      "method": "POST",
+      "path": "/api/classes/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1804
+    },
+    {
+      "method": "POST",
+      "path": "/api/classes/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1805
+    },
+    {
+      "method": "POST",
+      "path": "/api/employees/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1808
+    },
+    {
+      "method": "POST",
+      "path": "/api/employees/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1809
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/authors/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1812
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/authors/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1813
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/books/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1816
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/books/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1817
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/categories/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1820
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/categories/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1821
+    },
+    {
+      "method": "POST",
+      "path": "/api/contacts/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1824
+    },
+    {
+      "method": "POST",
+      "path": "/api/contacts/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1825
+    },
+    {
+      "method": "POST",
+      "path": "/api/courses/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1828
+    },
+    {
+      "method": "POST",
+      "path": "/api/courses/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1829
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1832
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1833
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1836
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1837
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/publishers/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1840
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/publishers/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1841
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/racks/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1844
+    },
+    {
+      "method": "POST",
+      "path": "/api/library/racks/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1845
+    },
+    {
+      "method": "POST",
+      "path": "/api/grades/quarterly/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1848
+    },
+    {
+      "method": "POST",
+      "path": "/api/grades/quarterly/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1849
+    },
+    {
+      "method": "POST",
+      "path": "/api/grades/semester/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1852
+    },
+    {
+      "method": "POST",
+      "path": "/api/grades/semester/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1853
+    },
+    {
+      "method": "POST",
+      "path": "/api/services/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1856
+    },
+    {
+      "method": "POST",
+      "path": "/api/services/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1857
+    },
+    {
+      "method": "POST",
+      "path": "/api/exams/notes/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1860
+    },
+    {
+      "method": "POST",
+      "path": "/api/exams/notes/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1861
+    },
+    {
+      "method": "POST",
+      "path": "/api/subjects/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1864
+    },
+    {
+      "method": "POST",
+      "path": "/api/subjects/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1865
+    },
+    {
+      "method": "POST",
+      "path": "/api/timings/check",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1868
+    },
+    {
+      "method": "POST",
+      "path": "/api/timings/insert",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1869
+    },
+    {
+      "method": "GET",
+      "path": "/api/libraryAccess",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1872
+    },
+    {
+      "method": "PUT",
+      "path": "/api/library-account-type/:accessId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1873
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-enrollment-templates/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1879
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-enrollment-templates/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1880
+    },
+    {
+      "method": "GET",
+      "path": "/eduall-enrollment-templates/active/:MODEL",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1881
+    },
+    {
+      "method": "POST",
+      "path": "/eduall-enrollment-templates/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1882
+    },
+    {
+      "method": "PUT",
+      "path": "/eduall-enrollment-templates/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1883
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduall-enrollment-templates/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1884
+    },
+    {
+      "method": "GET",
+      "path": "/edualldocumentscentergetall/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1891
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingledocumentcenter/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1892
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgetfrequencyterm/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1895
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgetperformancemap/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1896
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgetcertificate/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1897
+    },
+    {
+      "method": "POST",
+      "path": "/eduallgetqualificationsstatement/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1898
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/class-grades",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1899
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreferralregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1904
+    },
+    {
+      "method": "GET",
+      "path": "/eduallreferrallist/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1905
+    },
+    {
+      "method": "GET",
+      "path": "/eduallreferralsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1906
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallreferralstatus/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1907
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallreferraldelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1908
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentbalance/:studentId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1919
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentbalancelogs/:studentId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1920
+    },
+    {
+      "method": "GET",
+      "path": "/eduallstudentbalancesearch",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1921
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentbalancedeposit/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1922
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentbalanceconsume/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1923
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentbalancelog/put/:logId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1924
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallstudentbalancelog/delete/:logId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1925
+    },
+    {
+      "method": "GET",
+      "path": "/eduallexpenseslist/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1931
+    },
+    {
+      "method": "GET",
+      "path": "/eduallexpensessingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1932
+    },
+    {
+      "method": "GET",
+      "path": "/eduallexpensessummary/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1933
+    },
+    {
+      "method": "POST",
+      "path": "/eduallexpensesregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1934
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallexpensesupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1935
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallexpensesstatus/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1936
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallexpensesdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1937
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcashoutflowlist/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1945
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcashoutflowsingle/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1946
+    },
+    {
+      "method": "POST",
+      "path": "/eduallcashoutflowregister/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1947
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcashoutflowupdate/put/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1948
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallcashoutflowdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1949
+    },
+    {
+      "method": "GET",
+      "path": "/eduallcashoutflowreport/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1950
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudents/full-overview",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1952
+    },
+    {
+      "method": "POST",
+      "path": "/eduallenrollment/unified/register",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1953
+    },
+    {
+      "method": "POST",
+      "path": "/eduallenrollmentreport/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1954
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/students/search",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1957
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/student/:STUDENTID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1958
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/search",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1959
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/responsaveis/:STUDENTID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1960
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/historico/:STUDENTID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1961
+    },
+    {
+      "method": "POST",
+      "path": "/eduall/portaria/registar",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1962
+    },
+    {
+      "method": "POST",
+      "path": "/eduall/portaria/responsavel/registar",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1963
+    },
+    {
+      "method": "POST",
+      "path": "/eduall/portaria/temporario",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1964
+    },
+    {
+      "method": "GET",
+      "path": "/eduall/portaria/geral",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1965
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/bulletin-individual",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1971
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/minipauta-subject",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1972
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/minipauta-class",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1973
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/final-pauta",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1974
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/final-pauta-exam",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1975
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/teacher-minipauta",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1976
+    },
+    {
+      "method": "POST",
+      "path": "/eduallreports/bulletin-annual",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1977
+    },
+    {
+      "method": "GET",
+      "path": "/session",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1985
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultasrules/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 1999
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultasrules/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2000
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallmultasrules/update/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2001
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallmultasrules/toggle/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2002
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallmultasrules/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2003
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultasrules/conflictcheck/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2004
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultasexclusions/get/:ruleId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2005
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultasexclusions/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2006
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallmultasexclusions/delete/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2007
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultaslogs/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2008
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultaslogs/student/:studentId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2009
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultascalculate/student/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2010
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultascron/run/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2011
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultassms/send/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2012
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultassms/credits/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2013
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultasdevedores/class/:classId",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2014
+    },
+    {
+      "method": "GET",
+      "path": "/eduallmultasclasses/list/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2015
+    },
+    {
+      "method": "POST",
+      "path": "/eduallmultascalculatebyrule/student/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2016
+    },
+    {
+      "method": "POST",
+      "path": "/eduallunifiedaccountregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2017
+    },
+    {
+      "method": "GET",
+      "path": "/vd",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2025
+    },
+    {
+      "method": "GET",
+      "path": "/api/edualllibraryracks/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2053
+    },
+    {
+      "method": "POST",
+      "path": "/api/edualllibraryrackregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2054
+    },
+    {
+      "method": "GET",
+      "path": "/api/eduallsinglelibraryrack/get/:ID ",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2055
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibraryrackupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2056
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibraryrackdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2057
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibraryracksreorder/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2058
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibraryrackmove/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2059
+    },
+    {
+      "method": "GET",
+      "path": "/api/edualllibrarybookcases/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2063
+    },
+    {
+      "method": "POST",
+      "path": "/api/edualllibrarybookcaseregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2064
+    },
+    {
+      "method": "GET",
+      "path": "/api/eduallsinglelibrarybookcase/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2065
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybookcaseupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2066
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybookcasedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2067
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybookcasesreorder/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2068
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybookmove/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2071
+    },
+    {
+      "method": "PUT",
+      "path": "/api/edualllibrarybooksreorder/update",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2072
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentregisterapi/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2076
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2077
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentduplicate/duplicate/:id",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2080
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2081
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentupdateclass/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2082
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentenrollmentupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2083
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallstudentenrollmentconfirmationupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2084
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterstudentenrollmentconfirmation/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2085
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallenronllmentconfirmationdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2086
+    },
+    {
+      "method": "POST",
+      "path": "/eduallstudentenrollmentregister/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2087
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallenrollmentconfirmationcancel/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2088
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetinvoices/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2092
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleinvoice/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2093
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinvoicebycode/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2094
+    },
+    {
+      "method": "GET",
+      "path": "/eduallinvoicebyvendus/get/:VENDUS_NUMBER",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2095
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterinvoice/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2096
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallinvoiceupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2097
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallinvoicedelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2098
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetevaluations/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2104
+    },
+    {
+      "method": "GET",
+      "path": "/eduallgetsingleevaluation/get/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2105
+    },
+    {
+      "method": "GET",
+      "path": "/eduallevaluationbyprofessor/get/:CODE",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2106
+    },
+    {
+      "method": "GET",
+      "path": "/eduallevaluationbyperiod/get/:PERIODO",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2107
+    },
+    {
+      "method": "GET",
+      "path": "/eduallevaluationdashboard/get/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2108
+    },
+    {
+      "method": "POST",
+      "path": "/eduallregisterevaluation/post/",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2109
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallevaluationupdate/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2110
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallevaluationdelete/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2111
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertsconfig/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2119
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeealertsconfig/put",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2120
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertscontacts/get/:STUDENTID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2122
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeealertscontacts/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2123
+    },
+    {
+      "method": "PUT",
+      "path": "/eduallfeealertscontacts/update/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2124
+    },
+    {
+      "method": "DELETE",
+      "path": "/eduallfeealertscontacts/delete/:ID",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2125
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertshistory/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2127
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertsupcoming/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2128
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertsfailures/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2129
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeealertsretry/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2130
+    },
+    {
+      "method": "GET",
+      "path": "/eduallfeealertsindicators/get",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2131
+    },
+    {
+      "method": "POST",
+      "path": "/eduallfeealertsrunnow/post",
+      "policy": "tenant-scoped",
+      "authenticated": true,
+      "line": 2133
+    }
+  ]
+}

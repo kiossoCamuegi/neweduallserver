@@ -1,5 +1,6 @@
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const tenantQuery = require("../repositories/tenantQuery");
 
 const GetFinesStudents = async (req, res) => {
     try {
@@ -15,9 +16,14 @@ const GetFinesStudents = async (req, res) => {
 const GetSingleFineStudent = async (req, res) => {
     try {
         const { ID } = req.params;
-        const query = 'SELECT * FROM eduall_fines_students WHERE ed_fine_student_deleted = 0 AND ed_fine_students_id = ?';
-        const PARAMS = [ID];
-        const result = await ExecuteQuery(res, query, PARAMS, true, { db: "eduall_fines_students", type: "select", data: req });
+        const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+        const query = `SELECT * FROM eduall_fines_students
+          WHERE ed_fine_student_deleted = 0
+            AND ed_fine_students_id = ?
+            AND ed_fine_student_institute_code = ?`;
+        const PARAMS = [ID, instituteCode];
+        const result = await tenantQuery(instituteCode, res, query, PARAMS, true, { db: "eduall_fines_students", type: "select", data: req });
+        if (!result.length) return res.status(404).json({ success: false, message: "Multa não encontrada." });
         res.status(200).json(result);
     } catch (error) {
         res.status(500).json({ success: false, message: "Falha ao buscar a multa do aluno!", error: error.message });
@@ -27,9 +33,13 @@ const GetSingleFineStudent = async (req, res) => {
 const GetAllFinesStudentByCode = async (req, res) => {
     try {
         const { CODE } = req.params;
-        const query = 'SELECT * FROM eduall_fines_students WHERE ed_fine_student_deleted = 0 AND ed_fine_student_fineCode = ?';
-        const PARAMS = [CODE];
-        const result = await ExecuteQuery(res, query, PARAMS, true, { db: "eduall_fines_students", type: "select", data: req });
+        const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+        const query = `SELECT * FROM eduall_fines_students
+          WHERE ed_fine_student_deleted = 0
+            AND ed_fine_student_fineCode = ?
+            AND ed_fine_student_institute_code = ?`;
+        const PARAMS = [CODE, instituteCode];
+        const result = await tenantQuery(instituteCode, res, query, PARAMS, true, { db: "eduall_fines_students", type: "select", data: req });
         res.status(200).json(result);
     } catch (error) {
         res.status(500).json({ success: false, message: "Falha ao buscar as multas dos alunos pelo código!", error: error.message });
@@ -59,10 +69,13 @@ const RegisterFineStudent = async (req, res) => {
 const FineStudentDelete = async (req, res) => {
     try {
         const { ID } = req.params;
+        const instituteCode = req.session.user.eduall_user_session_curentinstitute;
         const query = `UPDATE eduall_fines_students SET ed_fine_student_deleted = 1
-        WHERE ed_fine_student_deleted = 0 AND ed_fine_students_id = ?`;
-        const PARAMS = [ID];
-        const result = await ExecuteQuery(res, query, PARAMS, false, { db: "eduall_fines_students", type: "update", data: req });
+        WHERE ed_fine_student_deleted = 0 AND ed_fine_students_id = ?
+          AND ed_fine_student_institute_code = ?`;
+        const PARAMS = [ID, instituteCode];
+        const result = await tenantQuery(instituteCode, res, query, PARAMS, false, { db: "eduall_fines_students", type: "update", data: req });
+        if (!result?.affectedRows) return res.status(404).json({ success: false, message: "Multa não encontrada." });
 
         // Registrar ação de auditoria
         await RegisterAuditAction({
@@ -82,10 +95,13 @@ const FineStudentsUpdate = async (req, res) => {
     try {
         const { ID } = req.params;
         const { fine_student_fineCode, fine_student_code } = req.body;
+        const instituteCode = req.session.user.eduall_user_session_curentinstitute;
         const query = `UPDATE eduall_fines_students SET ed_fine_student_fineCode = ?, ed_fine_student_id = ?
-        WHERE ed_fine_student_deleted = 0 AND ed_fine_students_id = ?`;
-        const PARAMS = [fine_student_fineCode, fine_student_code, ID];
-        const result = await ExecuteQuery(res, query, PARAMS, false, { db: "eduall_fines_students", type: "update", data: req });
+        WHERE ed_fine_student_deleted = 0 AND ed_fine_students_id = ?
+          AND ed_fine_student_institute_code = ?`;
+        const PARAMS = [fine_student_fineCode, fine_student_code, ID, instituteCode];
+        const result = await tenantQuery(instituteCode, res, query, PARAMS, false, { db: "eduall_fines_students", type: "update", data: req });
+        if (!result?.affectedRows) return res.status(404).json({ success: false, message: "Multa não encontrada." });
 
         // Registrar ação de auditoria
         await RegisterAuditAction({

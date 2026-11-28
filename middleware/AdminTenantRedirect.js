@@ -33,7 +33,13 @@ function hasValidSessionForCurrentTenant(req) {
 }
 
 function AdminTenantRedirect(req, res, next) {
-  if (!req.isAdminRequest || !req.tenant) return next();
+  if (!req.isAdminRequest) return next();
+  if (!req.tenant) {
+    const lastTenant = readLastAdminTenant(req);
+    const target = lastTenant ? replaceTenantHost(req, lastTenant) : null;
+    if (target) return res.redirect(302, `${target}${removeResourceIds(req.path)}`);
+    return next();
+  }
   if (hasValidSessionForCurrentTenant(req)) return next();
 
   const lastTenant = readLastAdminTenant(req);

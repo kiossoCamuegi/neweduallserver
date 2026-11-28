@@ -9,6 +9,7 @@ const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
 const Cache = require("../Functions/CacheRoutes");
 const CacheKeys = require("../Functions/CacheKeys");
+const tenantQuery = require("../repositories/tenantQuery");
 
 // ──────────────────────────────────────────────────────────────
 // ── CACHE CONFIGURATION (same pattern as AcademicYear.js) ─────
@@ -50,10 +51,15 @@ const GetSingleFaculty = async (req, res) => {
          return res.status(400).json({ success: false, message: "ID inválido." });
        }
 
-       const query = 'SELECT * FROM eduall_faculty WHERE ed_faculty_deleted = 0 AND ed_faculty_id = ?';
-       const PARAMS = [ID];
-       const rows = await ExecuteQuery(res, query, PARAMS, true, { db: "eduall_faculty", type: "select", data: req });
+       const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+       const query = `SELECT * FROM eduall_faculty
+         WHERE ed_faculty_deleted = 0
+           AND ed_faculty_id = ?
+           AND ed_faculty_institute_code = ?`;
+       const PARAMS = [ID, instituteCode];
+       const rows = await tenantQuery({ instituteCode }, res, query, PARAMS, true, { db: "eduall_faculty", type: "select", data: req });
 
+       if (!rows.length) return res.status(404).json({ success: false, message: "Faculdade não encontrada." });
        res.status(200).json(rows);
    } catch (error) {
        res.status(500).json({ success: false, message: "Falha ao buscar a faculdade!", error: error.message });
@@ -147,7 +153,7 @@ const FacultyUpdate = async (req, res) => {
       const query = `UPDATE eduall_faculty SET ed_faculty_title = ? 
       WHERE ed_faculty_deleted = 0 AND ed_faculty_id = ? AND ed_faculty_institute_code = ?`;
       const PARAMS = [faculty_title, ID, instituteCode];
-      const rows = await ExecuteQuery(res, query, PARAMS, false, { db: "eduall_faculty", type: "update", data: req });
+       const rows = await tenantQuery(instituteCode, res, query, PARAMS, false, { db: "eduall_faculty", type: "update", data: req });
   
       // Registrar a ação de auditoria
       await RegisterAuditAction({
@@ -193,10 +199,11 @@ const FacultyDelete = async (req, res) => {
            });
        }
 
-       const query = `UPDATE eduall_faculty SET ed_faculty_deleted = 1 
-                      WHERE ed_faculty_deleted = 0 AND ed_faculty_id = ?`;
-       const PARAMS = [ID];
-       const rows = await ExecuteQuery(res, query, PARAMS, false, {
+       const query = `UPDATE eduall_faculty SET ed_faculty_deleted = 1
+                      WHERE ed_faculty_deleted = 0 AND ed_faculty_id = ?
+                        AND ed_faculty_institute_code = ?`;
+       const PARAMS = [ID, institute];
+       const rows = await tenantQuery(institute, res, query, PARAMS, false, {
          db: "eduall_faculty",
          type: "update",
          data: req,
@@ -213,6 +220,7 @@ const FacultyDelete = async (req, res) => {
        console.log(`🗄️🐢 BASE DE DADOS (lento) -> FacultyDelete: faculdade ID ${ID} eliminada`);
        await CacheKeys.safeInvalidate(() => [CacheKeys.faculty.list(institute), CacheKeys.schoolClass.list(institute), CacheKeys.schoolClass.exams(institute)]);
 
+       if (!rows?.affectedRows) return res.status(404).json({ success: false, msg: "Faculdade não encontrada." });
        res.status(200).json(rows);
    } catch (error) {
        res.status(500).json({

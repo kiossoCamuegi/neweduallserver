@@ -517,7 +517,7 @@ router.put('/eduallchangecurrentuserpassword', VerifyToken, ChangeCurrentUserPas
 
 
 router.put("/eduallstudentconfirmenrollmentpayment/put/:ID", VerifyToken, ConfirmEnrollmentPayment); 
-router.post('/eduallinstituteuseraccountregister/post', RegisterInstituteUserAccount);
+router.post('/eduallinstituteuseraccountregister/post', VerifyToken, RegisterInstituteUserAccount);
 
 
 
@@ -721,10 +721,10 @@ router.post('/eduallclass/update-subject-behavior', VerifyToken, UpdateSubjectBe
  
 
 // ========== ERROS E FEEDBACKS ==========
-router.get("/edualldebugfeedback/get/", GetFeedbacks);
-router.get("/edualldebugfeedback/get/:ID", GetSingleFeedback);
+router.get("/edualldebugfeedback/get/", VerifyToken, GetFeedbacks);
+router.get("/edualldebugfeedback/get/:ID", VerifyToken, GetSingleFeedback);
 router.post("/edualldebugfeedback/post/", UploadMiddleware.array("files"), RegisterFeedback);
-router.delete("/edualldebugfeedback/delete/:ID", DeleteFeedback);
+router.delete("/edualldebugfeedback/delete/:ID", VerifyToken, DeleteFeedback);
 
  
  
@@ -802,7 +802,7 @@ router.put('/eduallacademiclevelupdate/update/:ID', VerifyToken, AcademicLevelUp
 
 
 
-router.get("/api/vendus/invoices/:id/pdf", VENUDS_GetInvoicePdf);
+router.get("/api/vendus/invoices/:id/pdf", VerifyToken, VENUDS_GetInvoicePdf);
 
 
 
@@ -1096,7 +1096,7 @@ router.put("/eduallinstituteupdate/update/:ID", VerifyToken, InstituteUpdate);
 // Notas por semestre e subclasses
 router.get('/eduallsemesternotesbysubclasssm/get/', VerifyToken, GetsingleSemesterNotebYQrtSub);
 router.get("/eduallsinglesemesternotebysemsubcls/get/:SEMESTER,:SUBJECT,:CLASS", VerifyToken,  GetsingleSemesterNotebYQrtSub); 
-router.get("/eduallsinglesemesternotebysmtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:SEMESTER,:CLASS",  GetSingleSemesterNotebYSubStdQrtTypeClass);
+router.get("/eduallsinglesemesternotebysmtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:SEMESTER,:CLASS", VerifyToken, GetSingleSemesterNotebYSubStdQrtTypeClass);
 router.get("/eduallgetsemesternotebyid/get/:ID", VerifyToken,  GetsingleSemesterNoteByID);
 router.get("/eduallgetstudentsemesternotesbyclassandsemester/get/:STUDENT,:SEMESTER,:CLASS", VerifyToken,  GetsingleStudentSemesterNotebYCls);
 router.get("/eduallstudent/all-subjects-notes/:student_id/:class_id/:semester", VerifyToken,  GetAllSubjectsNotesByStudent);
@@ -1654,9 +1654,9 @@ router.get('/eduallgenerateSAFT/create', VerifyToken, generateSAFT);
 // ===== MANAGER =====
 //////////////////////////
 
-router.post("/eduall_register_newcustomer/register", RegisterInstitute);
-router.get("/eduall_mn_getallinstitutes/get", GetAllRegisteredInstitutes);
-router.get("/eduall_mn_getstatebycountry/get/:ID",  GetStatesByCountry);
+router.post("/eduall_register_newcustomer/register", VerifyToken, RegisterInstitute);
+router.get("/eduall_mn_getallinstitutes/get", VerifyToken, GetAllRegisteredInstitutes);
+router.get("/eduall_mn_getstatebycountry/get/:ID", VerifyToken, GetStatesByCountry);
 
 //////////////////////
 // ===== AUDITORY =====
@@ -1944,7 +1944,7 @@ router.put( "/eduallexpensesdelete/delete/:ID",  VerifyToken, DeleteExpense);
 
 router.get('/eduallcashoutflowlist/get/',   VerifyToken,  GetAllCashOutflows);
 router.get('/eduallcashoutflowsingle/get/:ID',   VerifyToken, GetSingleCashOutflow);
-router.post('/eduallcashoutflowregister/post/',    RegisterCashOutflow);
+router.post('/eduallcashoutflowregister/post/', VerifyToken, RegisterCashOutflow);
 router.put('/eduallcashoutflowupdate/put/:ID',    VerifyToken,UpdateCashOutflow);
 router.put('/eduallcashoutflowdelete/delete/:ID', VerifyToken,   DeleteCashOutflow);
 router.get('/eduallcashoutflowreport/get/',    VerifyToken,    GetCashOutflowReport);
@@ -2022,7 +2022,7 @@ router.post("/eduallunifiedaccountregister/post",VerifyToken, UnifiedAccountRegi
 // ===== TEST INVOICE =====
 /////////////////////////
 
-router.get("/vd", async(req, res) => {
+router.get("/vd", VerifyToken, async(req, res) => {
   try {
     const clienteFake = {
       name: "Empresa Teste LDA",
