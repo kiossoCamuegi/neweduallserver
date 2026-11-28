@@ -8,14 +8,17 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("login usa o código do corpo, depois o Host, e valida membership", () => {
+test("login usa Host ou credenciais e valida membership sem código no body", () => {
   const source = read("Controllers/Users.js");
   const login = source.slice(source.indexOf("const Login = async"), source.indexOf("const RegisterUserAccount"));
   assert.match(login, /resolveLoginTenant\(req\)/);
-  assert.match(login, /const instituteCode = selectedTenant\.instituteCode/);
+  assert.match(login, /let instituteCode = selectedTenant\?\.instituteCode \|\| null/);
+  assert.match(login, /resolvePortalTenant/);
+  assert.match(login, /SQL_USERNAME/);
   assert.match(login, /requireUserTenantAccess/);
   assert.match(login, /establishAuthenticatedSession/);
-  assert.match(login, /INVALID_SCHOOL_CREDENTIALS/);
+  assert.match(login, /INVALID_CREDENTIALS/);
+  assert.doesNotMatch(login, /req\.body\?\.instituteCode/);
   assert.doesNotMatch(login, /TENANT_NOT_FOUND/);
 });
 

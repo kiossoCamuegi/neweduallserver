@@ -14,7 +14,7 @@ function limitHandler(code) {
       req,
       eventType: code,
       outcome: "blocked",
-      instituteCode: rateLimitCode(req.body?.instituteCode)
+      instituteCode: rateLimitCode(req.tenant?.instituteCode)
         || rateLimitCode(req.query?.code),
     });
     return res.status(429).json({
@@ -40,7 +40,9 @@ const loginCodeLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   keyGenerator: (req) => (
-    `${req.ip}:${rateLimitCode(req.body?.instituteCode) || "none"}`
+    `${req.ip}:${rateLimitCode(req.tenant?.instituteCode)
+      || rateLimitCode(req.body?.ed_user_account_email)
+      || "none"}`
   ),
   handler: limitHandler("LOGIN_CODE_RATE_LIMITED"),
 });

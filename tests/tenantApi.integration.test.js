@@ -61,13 +61,12 @@ function cookieHeader(response) {
   return response.cookies.map((value) => value.split(";")[0]).join("; ");
 }
 
-async function login(host, username, instituteCode = null) {
+async function login(host, username) {
   const response = await request({
     host,
     path: "/login",
     method: "POST",
     body: {
-      ...(instituteCode ? { instituteCode } : {}),
       ed_user_account_email: username,
       ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
     },
@@ -79,13 +78,12 @@ async function login(host, username, instituteCode = null) {
   return cookieHeader(response);
 }
 
-async function loginEmail(host, email, instituteCode) {
+async function loginEmail(host, email) {
   const response = await request({
     host,
     path: "/login",
     method: "POST",
     body: {
-      instituteCode,
       ed_user_account_email: email,
       ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
     },
@@ -141,7 +139,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   }
   assert.equal(brandingRateLimited, true);
 
-  const loginRateCode = `RATE-LOGIN-${Date.now()}`;
+  const loginRateUsername = `rate-login-${Date.now()}`;
   let loginRateLimited = false;
   for (let attempt = 0; attempt < 26; attempt += 1) {
     const response = await request({
@@ -149,8 +147,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       path: "/login",
       method: "POST",
       body: {
-        instituteCode: loginRateCode,
-        ed_user_account_email: "escola-a-admin",
+        ed_user_account_email: loginRateUsername,
         ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
       },
     });
@@ -161,13 +158,12 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   }
   assert.equal(loginRateLimited, true);
 
-  const invalidCode = await request({
+  const unknownUser = await request({
     host: "localhost:3000",
     path: "/login",
     method: "POST",
     body: {
-      instituteCode: "CODIGO-QUE-NAO-EXISTE",
-      ed_user_account_email: "escola-a-admin",
+      ed_user_account_email: "utilizador-que-nao-existe",
       ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
     },
   });
@@ -176,16 +172,27 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     path: "/login",
     method: "POST",
     body: {
-      instituteCode: "DEV-ESCOLA-A",
       ed_user_account_email: "escola-a-admin",
       ed_user_account_password: "credencial-incorreta",
     },
   });
-  assert.equal(invalidCode.status, 401);
+  assert.equal(unknownUser.status, 401);
   assert.equal(wrongPassword.status, 401);
-  assert.equal(invalidCode.json.errorCode, "INVALID_SCHOOL_CREDENTIALS");
-  assert.equal(wrongPassword.json.errorCode, "INVALID_SCHOOL_CREDENTIALS");
-  assert.equal(invalidCode.json.msg, wrongPassword.json.msg);
+  assert.equal(unknownUser.json.errorCode, "INVALID_CREDENTIALS");
+  assert.equal(wrongPassword.json.errorCode, "INVALID_CREDENTIALS");
+  assert.equal(unknownUser.json.msg, wrongPassword.json.msg);
+  const ignoredBodyTenant = await request({
+    host: "localhost:3000",
+    path: "/login",
+    method: "POST",
+    body: {
+      instituteCode: "DEV-ESCOLA-B",
+      ed_user_account_email: "escola-a-admin",
+      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+    },
+  });
+  assert.equal(ignoredBodyTenant.status, 200, ignoredBodyTenant.text);
+  assert.equal(ignoredBodyTenant.json.tenant.instituteCode, "DEV-ESCOLA-A");
 
   const contextA = await request({
     host: hostA,
@@ -205,12 +212,20 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
 
   const cookieA = await login(hostA, "escola-a-admin");
   const cookieB = await login(hostB, "escola-b-admin");
+  const rootCookie = await login("localhost:3000", "escola-a-admin");
   const unknownHostCookie = await login(
     "escola-inexistente.localhost:3000",
-    "escola-a-admin",
-    "DEV-ESCOLA-A"
+    "escola-a-admin"
   );
+  assert.ok(rootCookie);
   assert.ok(unknownHostCookie);
+  const rootLoginToken = await request({
+    host: "localhost:3000",
+    path: "/token",
+    cookie: rootCookie,
+  });
+  assert.equal(rootLoginToken.status, 200, rootLoginToken.text);
+  assert.equal(rootLoginToken.json.cr_institutecode, "DEV-ESCOLA-A");
   const sessionContext = await request({
     host: "localhost:3000",
     path: "/api/public/tenant-context",
@@ -221,13 +236,11 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   assert.match(sessionContext.headers.vary, /Cookie/);
   const teacherCookie = await loginEmail(
     "localhost:3000",
-    "teacher@escola-a.test",
-    "DEV-ESCOLA-A"
+    "teacher@escola-a.test"
   );
   const studentCookie = await loginEmail(
     "localhost:3000",
-    "student@escola-a.test",
-    "DEV-ESCOLA-A"
+    "student@escola-a.test"
   );
 
   const rootedToken = await request({
@@ -490,11 +503,10 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     assert.equal(inactive.status, 403);
     assert.equal(inactive.json.status, "inactive");
     const inactiveLogin = await request({
-      host: "localhost:3000",
+      host: hostB,
       path: "/login",
       method: "POST",
       body: {
-        instituteCode: "DEV-ESCOLA-B",
         ed_user_account_email: "escola-b-admin",
         ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
       },

@@ -24,7 +24,7 @@ const {
   resolvePortalTenant,
 } = require("../auth/tenantAccess");
 const { setLastAdminTenant } = require("../auth/adminTenantCookie");
-const { resolveLoginTenant } = require("../auth/loginTenant");
+const { findInstituteByCode, resolveLoginTenant } = require("../auth/loginTenant");
 const { auditSecurityEvent } = require("../services/securityAudit");
 
 require("dotenv").config();
@@ -461,10 +461,10 @@ const SQL_USERNAME = `
   WHERE  u.ed_user_account_deleted   = 0
     AND  s.ed_system_account_deleted = 0
     AND  LOWER(s.ed_system_account_name) = ?
-    AND   s.ed_system_account_institute_code = ?
+    AND   (? IS NULL OR s.ed_system_account_institute_code = ?)
     AND   i.ed_tenant_status = 'active'
   ORDER BY i.ed_institute_name ASC
-  LIMIT 1`;
+  LIMIT 2`;
  
 
 const SQL_VENDUS = `
@@ -682,7 +682,7 @@ const Login = async (req, res) => {
     }
 
     const tenantResolution = await resolveLoginTenant(req);
-    const invalidCredentials = async (outcome = "invalid_school_or_credentials") => {
+    const invalidCredentials = async (outcome = "invalid_credentials") => {
       await auditSecurityEvent({
         req,
         eventType: "LOGIN",
@@ -693,16 +693,11 @@ const Login = async (req, res) => {
       });
       return res.status(401).json({
         success: false,
-        error: { code: "INVALID_SCHOOL_CREDENTIALS", params: {} },
-        errorCode: "INVALID_SCHOOL_CREDENTIALS",
-        msg: "Código da escola ou credenciais inválidos.",
+        error: { code: "INVALID_CREDENTIALS", params: {} },
+        errorCode: "INVALID_CREDENTIALS",
+        msg: "Credenciais inválidas.",
       });
     };
-
-    if (tenantResolution.availability === "not_found") {
-      await bcrypt.compare(String(password), DUMMY_PASSWORD_HASH);
-      return invalidCredentials("invalid_school");
-    }
 
     if (tenantResolution.availability === "unavailable") {
       await auditSecurityEvent({
@@ -721,8 +716,11 @@ const Login = async (req, res) => {
       });
     }
 
-    const selectedTenant = tenantResolution.row;
-    const instituteCode = selectedTenant.instituteCode;
+    let selectedTenant = tenantResolution.availability === "active"
+      ? tenantResolution.row
+      : null;
+    let selectionSource = tenantResolution.source;
+    let instituteCode = selectedTenant?.instituteCode || null;
 
     const isEmailLogin = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(identifier);
 
@@ -748,12 +746,24 @@ const Login = async (req, res) => {
 
       let tenant = null;
       try {
-        tenant = await requireUserTenantAccess(user.ed_user_account_id, instituteCode);
+        tenant = instituteCode
+          ? await requireUserTenantAccess(user.ed_user_account_id, instituteCode)
+          : await resolvePortalTenant(user.ed_user_account_id);
       } catch {
         tenant = null;
       }
       if (!tenant) {
         return invalidCredentials("tenant_membership_denied");
+      }
+      instituteCode = tenant.instituteCode;
+      selectedTenant = selectedTenant?.instituteCode === instituteCode
+        ? selectedTenant
+        : await findInstituteByCode(instituteCode);
+      if (!selectedTenant) {
+        return invalidCredentials("tenant_resolution_failed");
+      }
+      if (tenantResolution.source === "missing") {
+        selectionSource = "credentials";
       }
 
       const payload = {
@@ -800,7 +810,7 @@ const Login = async (req, res) => {
         outcome: "success",
         instituteCode,
         userIdentifier: identifier,
-        metadata: { source: tenantResolution.source, loginType: "email" },
+        metadata: { source: selectionSource, loginType: "email" },
       });
 
       return res.status(200).json({
@@ -813,16 +823,29 @@ const Login = async (req, res) => {
       });
     }
 
-    // Login por username, sempre limitado à escola selecionada.
+    // Login por username. Com subdomínio, a escola é validada; sem subdomínio,
+    // a conta de sistema identifica a escola automaticamente.
     const username = identifier.toLowerCase();
 
-    const rows = await ExecuteQuery(res, SQL_USERNAME, [username, instituteCode], true, {
+    const rows = await ExecuteQuery(
+      res,
+      SQL_USERNAME,
+      [username, instituteCode, instituteCode],
+      true,
+      {
       db: "eduall_user_accounts",
       type: "select",
       data: req
-    });
+      }
+    );
 
     const u = rows?.[0];
+    if (!instituteCode && rows?.length !== 1) {
+      await bcrypt.compare(String(password), DUMMY_PASSWORD_HASH);
+      return invalidCredentials(
+        rows?.length > 1 ? "ambiguous_username" : "unknown_username"
+      );
+    }
     const passwordMatch = await bcrypt.compare(
       String(password),
       u?.ed_user_account_password || DUMMY_PASSWORD_HASH
@@ -832,7 +855,22 @@ const Login = async (req, res) => {
     }
 
     try {
-      await requireUserTenantAccess(u.ed_user_account_id, instituteCode);
+      const accountInstituteCode = u.ed_system_account_institute_code;
+      if (instituteCode && accountInstituteCode !== instituteCode) {
+        return invalidCredentials("tenant_membership_denied");
+      }
+      const tenant = await requireUserTenantAccess(
+        u.ed_user_account_id,
+        accountInstituteCode
+      );
+      instituteCode = tenant.instituteCode;
+      selectedTenant = await findInstituteByCode(instituteCode);
+      if (!selectedTenant) {
+        return invalidCredentials("tenant_resolution_failed");
+      }
+      if (tenantResolution.source === "missing") {
+        selectionSource = "credentials";
+      }
     } catch {
       return invalidCredentials("tenant_membership_denied");
     }
@@ -1008,7 +1046,7 @@ const Login = async (req, res) => {
       outcome: "success",
       instituteCode,
       userIdentifier: identifier,
-      metadata: { source: tenantResolution.source, loginType: "username" },
+      metadata: { source: selectionSource, loginType: "username" },
     });
 
     return res.status(200).json({

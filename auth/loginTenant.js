@@ -45,12 +45,11 @@ function instituteAvailability(row) {
 }
 
 async function resolveLoginTenant(req) {
-  const bodyCode = normalizeInstituteCode(req.body?.instituteCode);
   const subdomainCode = normalizeInstituteCode(req.tenant?.instituteCode);
   const sessionCode = normalizeInstituteCode(
     req.session?.user?.eduall_user_session_curentinstitute
   );
-  const requestedCode = bodyCode || subdomainCode || sessionCode;
+  const requestedCode = subdomainCode || sessionCode;
   if (!requestedCode) {
     return {
       source: "missing",
@@ -61,7 +60,7 @@ async function resolveLoginTenant(req) {
 
   const row = await findInstituteByCode(requestedCode);
   return {
-    source: bodyCode ? "body" : subdomainCode ? "subdomain" : "session",
+    source: subdomainCode ? "subdomain" : "session",
     row,
     availability: instituteAvailability(row),
   };
