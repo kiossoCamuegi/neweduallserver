@@ -51,6 +51,14 @@ const VerifyToken = async (req, res, next) => {
                 sessionTenant !== req.tenant.instituteCode
                 || (tokenTenant && tokenTenant !== req.tenant.instituteCode)
             ) {
+                console.warn("[tenant-mismatch]", {
+                    requestId: req.requestId,
+                    userId: sessionUserId,
+                    hostTenant: req.tenant.instituteCode,
+                    tokenTenant,
+                    sessionTenant,
+                    path: req.originalUrl,
+                });
                 return res.status(403).json({
                     success: false,
                     code: "TENANT_SESSION_MISMATCH",

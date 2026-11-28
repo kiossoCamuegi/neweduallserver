@@ -100,12 +100,27 @@ const dbConfig = require("./config/DatabaseCredentials");
      || crypto.randomBytes(48).toString("hex");
  
    const app = express();
-   app.set("trust proxy", 1);
+   app.set(
+     "trust proxy",
+     ["1", "true", "yes"].includes(String(process.env.TRUST_PROXY || "").toLowerCase()) ? 1 : false
+   );
+   app.use((req, res, next) => {
+     req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
+     res.setHeader("X-Request-Id", req.requestId);
+     next();
+   });
  
    // Segurança / perf
    if (helmet)      { try { app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: "cross-origin" } })); } catch(e) { BOOT_ERRORS.push({ label:"helmet", error: e.message }); } }
    if (compression) { try { app.use(compression()); } catch(e) { BOOT_ERRORS.push({ label:"compression", error: e.message }); } }
-   if (morgan)      { try { app.use(morgan(process.env.NODE_ENV === "production" ? "tiny" : "dev")); } catch(e) { BOOT_ERRORS.push({ label:"morgan", error: e.message }); } }
+   if (morgan)      { try {
+     morgan.token("request_id", (req) => req.requestId || "-");
+     morgan.token("tenant_id", (req) => req.tenant?.instituteCode || "-");
+     morgan.token("user_id", (req) => req.session?.user?.eduall_user_session_ID || req.user?.cr_usercode || "-");
+     app.use(morgan(process.env.NODE_ENV === "production"
+       ? ':request_id :tenant_id :user_id :method :url :status :response-time ms'
+       : "dev"));
+   } catch(e) { BOOT_ERRORS.push({ label:"morgan", error: e.message }); } }
  
    app.use(express.json({ limit: "500mb" }));
    app.use(express.urlencoded({ extended: true }));

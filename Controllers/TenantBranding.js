@@ -9,7 +9,10 @@ const { DATABASE } = require("../config/Database");
 const platformBranding = require("../config/platformBranding");
 const RequirePermission = require("../middleware/RequirePermission");
 const { RegisterAuditAction } = require("./Auditory");
-const { loadTenantBranding } = require("../middleware/ResolveTenant");
+const {
+  clearTenantBrandingCache,
+  loadTenantBranding,
+} = require("../middleware/ResolveTenant");
 const { SOCKET_EVENTS } = require("../realtime/events");
 
 const router = express.Router();
@@ -233,6 +236,7 @@ async function updateBranding(req, res) {
       [version, req.tenant.instituteCode]
     );
     await connection.commit();
+    clearTenantBrandingCache(req.tenant.instituteCode);
 
     await RegisterAuditAction({
       session: req.session,

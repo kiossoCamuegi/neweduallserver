@@ -2,6 +2,7 @@
 
 const { DATABASE } = require("../config/Database");
 const platformBranding = require("../config/platformBranding");
+const brandingCache = new Map();
 const {
   hostToTenantSlug,
   isAdminRequest,
@@ -107,8 +108,10 @@ async function loadTenantBranding(instituteCode) {
   );
   const row = rows?.[0];
   if (!row) return { branding: platformBranding, version: 0 };
+  const cacheKey = `${instituteCode}:${row.version || row.ed_branding_version || 1}`;
+  if (brandingCache.has(cacheKey)) return brandingCache.get(cacheKey);
 
-  return {
+  const result = {
     branding: {
       displayName: row.display_name || platformBranding.displayName,
       logoUrl: row.logo_url || platformBranding.logoUrl,
@@ -133,6 +136,20 @@ async function loadTenantBranding(instituteCode) {
     },
     version: Number(row.version || row.ed_branding_version || 1),
   };
+  brandingCache.set(cacheKey, result);
+  if (brandingCache.size > 500) {
+    const oldest = brandingCache.keys().next().value;
+    brandingCache.delete(oldest);
+  }
+  return result;
+}
+
+function clearTenantBrandingCache(instituteCode) {
+  for (const key of brandingCache.keys()) {
+    if (!instituteCode || key.startsWith(`${instituteCode}:`)) {
+      brandingCache.delete(key);
+    }
+  }
 }
 
 async function resolveTenant(req) {
@@ -205,6 +222,7 @@ async function ResolveTenant(req, _res, next) {
 module.exports = ResolveTenant;
 module.exports.findTenantByHost = findTenantByHost;
 module.exports.findTenantBySlug = findTenantBySlug;
+module.exports.clearTenantBrandingCache = clearTenantBrandingCache;
 module.exports.isAdminRequest = isAdminRequest;
 module.exports.loadTenantBranding = loadTenantBranding;
 module.exports.resolveTenant = resolveTenant;
