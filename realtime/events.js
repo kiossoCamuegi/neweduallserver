@@ -7,6 +7,7 @@ const SOCKET_EVENTS = Object.freeze({
   ROOM_JOIN: "room:join",
   ROOM_LEAVE: "room:leave",
   DATA_CHANGED: "data:changed",
+  BRANDING_UPDATED: "branding:updated",
   JOB_PROGRESS: "job:progress",
   JOB_DONE: "job:done",
   JOB_ERROR: "job:error",

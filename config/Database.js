@@ -165,9 +165,11 @@ async function importSqlFile(filePath) {
   }
 }
 
-(async () => {
-  await createPool();
-})();
+if (process.env.NODE_ENV !== "test") {
+  (async () => {
+    await createPool();
+  })();
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Permite rodar a importação diretamente por linha de comando:

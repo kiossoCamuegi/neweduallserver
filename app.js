@@ -235,6 +235,24 @@ const dbConfig = require("./config/DatabaseCredentials");
    if (tenantContextController?.publicTenantContext) {
      app.get("/api/public/tenant-context", tenantContextController.publicTenantContext);
    }
+   app.use(
+     "/tenant-assets",
+     express.static(path.join(__dirname, "uploads", "branding"), {
+       etag: true,
+       lastModified: true,
+       maxAge: "30d",
+     })
+   );
+   const tenantBrandingRouter = safeRequire("./Controllers/TenantBranding", "Controllers/TenantBranding");
+   const RequireTenantMembership = safeRequire("./middleware/RequireTenantMembership", "middleware/RequireTenantMembership");
+   if (tenantBrandingRouter && VerifyToken && RequireTenantMembership) {
+     app.use(
+       "/api/tenant/branding",
+       VerifyToken,
+       RequireTenantMembership,
+       tenantBrandingRouter
+     );
+   }
  
    // Cloudinary
    if (cloudinary) {
