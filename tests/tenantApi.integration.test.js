@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const test = require("node:test");
@@ -189,6 +190,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   let facultyB;
   let classB;
   let studentB;
+  let legacyAssetPath;
   try {
     const [a] = await db.query(
       "INSERT INTO eduall_faculty (ed_faculty_title, ed_faculty_institute_code, ed_faculty_deleted) VALUES (?, ?, 0)",
@@ -222,6 +224,17 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       ]
     );
     studentB = studentResult.insertId;
+    const legacyFileName = `api-private-${Date.now()}.png`;
+    legacyAssetPath = path.join(__dirname, "..", "images", "students", legacyFileName);
+    fs.mkdirSync(path.dirname(legacyAssetPath), { recursive: true });
+    fs.writeFileSync(legacyAssetPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    await db.query(
+      `UPDATE eduall_students
+          SET ed_student_picture = ?
+        WHERE ed_student_id = ?
+          AND ed_student_institute_code = ?`,
+      [`/images/students/${legacyFileName}`, studentB, "DEV-ESCOLA-B"]
+    );
   } finally {
     await db.end();
   }
@@ -320,6 +333,27 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieB,
   });
   assert.equal(bStudentStillExists.status, 200);
+
+  const privateAssetUrl = `/images/students/${path.basename(legacyAssetPath)}`;
+  const anonymousAsset = await request({
+    host: hostA,
+    path: privateAssetUrl,
+  });
+  assert.equal(anonymousAsset.status, 401);
+  const foreignAsset = await request({
+    host: hostA,
+    path: privateAssetUrl,
+    cookie: cookieA,
+  });
+  assert.equal(foreignAsset.status, 404);
+  assert.equal(foreignAsset.text, "");
+  const ownAsset = await request({
+    host: hostB,
+    path: privateAssetUrl,
+    cookie: cookieB,
+  });
+  assert.equal(ownAsset.status, 200);
+  fs.unlinkSync(legacyAssetPath);
 
   const dbState = await mysql.createConnection({
     host: process.env.DB_HOST,

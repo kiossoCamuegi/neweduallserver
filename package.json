@@ -11,6 +11,7 @@
     "test:branding": "node --test tests/tenantBranding.test.js",
     "check:tenant-routes": "node scripts/checkTenantRoutePolicies.js",
     "docs:permissions": "node scripts/generatePermissionsDoc.js",
+    "assets:audit": "node scripts/auditLegacyAssets.js",
     "audit:tenant-queries": "node scripts/auditTenantQueries.js",
     "test:isolation": "node --test tests/tenantIsolation.test.js",
     "test:return-to": "node --test tests/returnTo.test.js",

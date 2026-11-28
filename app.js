@@ -218,6 +218,7 @@ const dbConfig = require("./config/DatabaseCredentials");
    const VIDEOS_DIR = path.resolve(__dirname, "videos");
    const VerifyToken = safeRequire("./middleware/VerifyToken", "middleware/VerifyToken");
    const ResolveTenant = safeRequire("./middleware/ResolveTenant", "middleware/ResolveTenant");
+   const AuthorizeLegacyAsset = safeRequire("./middleware/AuthorizeLegacyAsset", "middleware/AuthorizeLegacyAsset");
    const publicImageDirs = new Set([
      "logos",
      "pagescovers",
@@ -232,8 +233,8 @@ const dbConfig = require("./config/DatabaseCredentials");
      credentials: true,
      methods: ["GET","OPTIONS"],
    }) : (_, __, n) => n();
-   app.use("/assets", staticCors, VerifyToken, express.static(ASSETS_DIR, privateStaticOpts));
-   app.use("/videos", staticCors, VerifyToken, express.static(VIDEOS_DIR, privateStaticOpts));
+   app.use("/assets", staticCors, VerifyToken, AuthorizeLegacyAsset, express.static(ASSETS_DIR, privateStaticOpts));
+   app.use("/videos", staticCors, VerifyToken, AuthorizeLegacyAsset, express.static(VIDEOS_DIR, privateStaticOpts));
    app.use("/images", staticCors, (req, res, next) => {
      const firstSegment = String(req.path || "").split("/").filter(Boolean)[0] || "";
      if (publicImageDirs.has(firstSegment)) {
@@ -242,7 +243,11 @@ const dbConfig = require("./config/DatabaseCredentials");
      }
 
      res.setHeader("Cache-Control", "private, max-age=3600");
-     return VerifyToken(req, res, () => express.static(IMAGES_DIR, privateStaticOpts)(req, res, next));
+     return VerifyToken(req, res, () => {
+       AuthorizeLegacyAsset(req, res, () => {
+         express.static(IMAGES_DIR, privateStaticOpts)(req, res, next);
+       });
+     });
    });
    if (ResolveTenant) app.use(ResolveTenant);
    app.use((req, res, next) => {
