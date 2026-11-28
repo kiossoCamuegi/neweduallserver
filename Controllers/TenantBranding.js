@@ -269,7 +269,6 @@ async function resetBranding(req, res) {
     ...req,
     body: {
       ...platformBranding,
-      displayName: `${req.tenant.slug} (padrão)`,
     },
   }, res);
 }
