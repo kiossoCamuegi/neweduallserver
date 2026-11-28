@@ -1,15 +1,37 @@
 "use strict";
 
 const platformBranding = require("../config/platformBranding");
+const { readLastAdminTenant } = require("../auth/adminTenantCookie");
 
 function publicTenantContext(req, res) {
   const resolution = req.tenantResolution;
-  if (!resolution || resolution.status === "not_found") {
+  if (!resolution || resolution.status === "error") {
+    res.setHeader("Vary", "Host");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({
+      found: false,
+      status: "error",
+      errorCode: resolution?.errorCode || "TENANT_RESOLUTION_FAILED",
+      branding: platformBranding,
+      version: 0,
+    });
+  }
+  if (resolution.status === "not_found") {
     res.setHeader("Vary", "Host");
     res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
     return res.status(404).json({
       found: false,
       status: "not_found",
+      branding: platformBranding,
+      version: 0,
+    });
+  }
+  if (resolution.status === "inactive") {
+    res.setHeader("Vary", "Host");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(403).json({
+      found: false,
+      status: "inactive",
       branding: platformBranding,
       version: 0,
     });
@@ -33,6 +55,7 @@ function publicTenantContext(req, res) {
       : null,
     branding: resolution.branding,
     version: resolution.brandingVersion,
+    adminHint: readLastAdminTenant(req),
   });
 }
 

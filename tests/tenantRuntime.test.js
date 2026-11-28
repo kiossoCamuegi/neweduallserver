@@ -22,7 +22,10 @@ test("resolver respeita Host primeiro e query apenas em desenvolvimento", () => 
   assert.match(source, /findTenantByHost\(host\)/);
   assert.match(source, /process\.env\.NODE_ENV !== "production" && !admin/);
   assert.match(source, /isRootOrReservedHost\(host\)/);
-  assert.match(source, /row\.tenantStatus === "active"/);
+  assert.match(source, /row\.tenantStatus !== "active"/);
+  assert.match(source, /status: state/);
+  assert.match(source, /status: "inactive"/);
+  assert.match(source, /status: "error"/);
 });
 
 test("contexto público expõe apenas branding e nunca SELECT *", () => {

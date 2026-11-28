@@ -30,6 +30,8 @@ async function findTenantByHost(host) {
             i.ed_tenant_slug AS slug,
             i.ed_tenant_status AS tenantStatus,
             i.ed_branding_version AS brandingVersion,
+            i.ed_institute_status AS instituteStatus,
+            i.ed_institute_deleted AS instituteDeleted,
             i.ed_institute_name AS displayName,
             i.ed_institute_logo AS legacyLogoUrl,
             i.ed_logo_urlcloudinary AS cloudinaryLogoUrl,
@@ -38,8 +40,6 @@ async function findTenantByHost(host) {
        FROM eduall_institute_domains d
        INNER JOIN eduall_institutes i
          ON i.ed_institute_code = d.institute_code
-        AND i.ed_institute_deleted = 0
-        AND i.ed_institute_status = 1
       WHERE d.host = ?
       LIMIT 1`,
     [host]
@@ -54,13 +54,13 @@ async function findTenantBySlug(slug) {
             ed_tenant_slug AS slug,
             ed_tenant_status AS tenantStatus,
             ed_branding_version AS brandingVersion,
+            ed_institute_status AS instituteStatus,
+            ed_institute_deleted AS instituteDeleted,
             ed_institute_name AS displayName,
             ed_institute_logo AS legacyLogoUrl,
             ed_logo_urlcloudinary AS cloudinaryLogoUrl
        FROM eduall_institutes
       WHERE ed_tenant_slug = ?
-        AND ed_institute_deleted = 0
-        AND ed_institute_status = 1
       LIMIT 1`,
     [slug]
   );
@@ -171,19 +171,40 @@ async function resolveTenant(req) {
     source = row ? "query" : "query";
   }
 
-  const valid = Boolean(
-    row
-    && row.tenantStatus === "active"
-    && (!row.domainStatus || row.domainStatus === "active")
+  const rowExists = Boolean(row);
+  const inactive = rowExists && (
+    row.tenantStatus !== "active"
+    || Number(row.instituteStatus) !== 1
+    || Number(row.instituteDeleted) !== 0
+    || (row.domainStatus && row.domainStatus !== "active")
   );
 
-  if (!valid) {
+  if (!rowExists) {
+    const state = (hostSlug || querySlug) ? "not_found" : "root";
     return {
       tenant: null,
       host,
       isAdmin: admin,
       source,
-      status: (hostSlug || querySlug) ? "not_found" : "platform",
+      status: state,
+      branding: platformBranding,
+      brandingVersion: 0,
+    };
+  }
+
+  if (inactive) {
+    return {
+      tenant: {
+        instituteCode: row.instituteCode,
+        slug: row.slug,
+        source,
+        brandingVersion: Number(row.brandingVersion || 1),
+        host: row.domainHost || host,
+      },
+      host,
+      isAdmin: admin,
+      source,
+      status: "inactive",
       branding: platformBranding,
       brandingVersion: 0,
     };
@@ -215,7 +236,25 @@ async function ResolveTenant(req, _res, next) {
     req.isAdminRequest = resolution.isAdmin;
     return next();
   } catch (error) {
-    return next(error);
+    console.error("[tenant-resolver]", {
+      requestId: req.requestId,
+      host: req.headers.host,
+      message: error.message,
+      code: error.code,
+    });
+    req.tenant = null;
+    req.tenantResolution = {
+      tenant: null,
+      host: req.headers.host,
+      isAdmin: false,
+      source: "error",
+      status: "error",
+      errorCode: error.code || "TENANT_RESOLUTION_FAILED",
+      branding: platformBranding,
+      brandingVersion: 0,
+    };
+    req.isAdminRequest = false;
+    return next();
   }
 }
 

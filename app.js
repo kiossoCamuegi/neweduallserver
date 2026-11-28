@@ -156,6 +156,8 @@ const dbConfig = require("./config/DatabaseCredentials");
          keepAliveInitialDelay: 10000,
        });
        promisePool = pool.promise();
+       const checkDevEnvironment = safeRequire("./config/checkDevEnvironment", "config/checkDevEnvironment");
+       if (checkDevEnvironment) checkDevEnvironment(promisePool);
      } catch(e) { BOOT_ERRORS.push({ label:"mysql2 pool", error: e.message }); }
    }
  
@@ -243,6 +245,15 @@ const dbConfig = require("./config/DatabaseCredentials");
      return VerifyToken(req, res, () => express.static(IMAGES_DIR, privateStaticOpts)(req, res, next));
    });
    if (ResolveTenant) app.use(ResolveTenant);
+   app.use((req, res, next) => {
+     if (req.tenantResolution?.status !== "error") return next();
+     return res.status(503).json({
+       success: false,
+       code: "TENANT_RESOLUTION_FAILED",
+       msg: "Serviço temporariamente indisponível.",
+       requestId: req.requestId,
+     });
+   });
    const AdminTenantRedirect = safeRequire("./middleware/AdminTenantRedirect", "middleware/AdminTenantRedirect");
    if (AdminTenantRedirect) app.use(AdminTenantRedirect);
 

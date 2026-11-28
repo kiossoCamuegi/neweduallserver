@@ -81,7 +81,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     path: "/api/public/tenant-context",
   });
   assert.equal(root.status, 200);
-  assert.equal(root.json.status, "platform");
+  assert.equal(root.json.status, "root");
 
   const unknown = await request({
     host: "escola-inexistente.localhost:3000",
@@ -180,4 +180,49 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieB,
   });
   assert.equal(bStillExists.status, 200);
+
+  const dbState = await mysql.createConnection({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+  });
+  try {
+    await dbState.query(
+      "UPDATE eduall_institutes SET ed_tenant_status = 'suspended' WHERE ed_tenant_slug = 'escola-b'"
+    );
+    const inactive = await request({
+      host: hostB,
+      path: "/api/public/tenant-context",
+    });
+    assert.equal(inactive.status, 403);
+    assert.equal(inactive.json.status, "inactive");
+    await dbState.query(
+      "UPDATE eduall_institutes SET ed_tenant_status = 'active' WHERE ed_tenant_slug = 'escola-b'"
+    );
+
+    await dbState.query("RENAME TABLE eduall_institute_domains TO eduall_institute_domains_test_missing");
+    const unavailable = await request({
+      host: hostA,
+      path: "/api/public/tenant-context",
+    });
+    assert.equal(unavailable.status, 503);
+    assert.equal(unavailable.json.code, "TENANT_RESOLUTION_FAILED");
+  } finally {
+    await dbState.query(
+      "UPDATE eduall_institutes SET ed_tenant_status = 'active' WHERE ed_tenant_slug = 'escola-b'"
+    ).catch(() => {});
+    const [missing] = await dbState.query(
+      `SELECT COUNT(*) AS total FROM INFORMATION_SCHEMA.TABLES
+        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'eduall_institute_domains_test_missing'`,
+      [process.env.DB_NAME]
+    );
+    if (Number(missing[0]?.total) > 0) {
+      await dbState.query(
+        "RENAME TABLE eduall_institute_domains_test_missing TO eduall_institute_domains"
+      );
+    }
+    await dbState.end();
+  }
 });
