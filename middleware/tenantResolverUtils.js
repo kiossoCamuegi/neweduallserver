@@ -51,7 +51,13 @@ function normalizeHost(value) {
 }
 
 function configuredBaseDomains(env = process.env) {
-  const configured = String(env.TENANT_BASE_DOMAINS || env.TENANT_BASE_DOMAIN || "")
+  const configured = String(
+    env.TENANT_BASE_DOMAINS
+    || env.TENANT_BASE_DOMAIN
+    || env.ROOT_HOSTS
+    || env.BASE_DOMAIN
+    || ""
+  )
     .split(",")
     .map(normalizeHost)
     .filter(Boolean);

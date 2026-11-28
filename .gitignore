@@ -10,6 +10,10 @@ uploads/media/
 models/
 moderation/.venv/
 moderation/node_modules/
+vendor/image-processing/node_modules/
 moderation/__pycache__/
 backups/
+uploads/branding/
+uploads/hr-chat/
+uploads/private/
 db/dev-schema.generated.sql

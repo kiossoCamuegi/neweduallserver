@@ -2670,7 +2670,7 @@
     },
     {
       "file": "Controllers/UserInstitutes.js",
-      "line": 836,
+      "line": 841,
       "table": "eduall_employees",
       "requiredColumn": "ed_employee_institute_code",
       "sql": "SELECT DISTINCT COALESCE(la.ed_library_access_id, CONCAT('app_', sa.ed_system_account_id)) AS ed_library_access_id, sa.ed_system_account_id AS ed_library_access_account_id, sa.ed_system_account_id, COALESCE(la.ed_library_access_account_type, 'pending') AS ed_library_access_account_type, COALESCE(la.ed_library_access_menu_access, '{}') AS ed_library_access_menu_access, sa.ed_system_account_name, sa.ed_system_account_employee, sa.ed_system_account_app_type, e.ed_employee_name, e.ed_employee_email, e.ed_employee_picture, ua.ed_user_account_email FROM eduall_system_accounts sa INNER JOIN eduall_employees e ON sa.ed_system_account_employee = e.ed_employee_id AND e.ed_employee_deleted = 0 INNER JOIN eduall_user_accounts ua ON sa.ed_system_account_userid = ua.ed_user_account_id AND ua.ed_user_account_deleted = 0 LEFT JOIN eduall_library_access la ON sa.ed_system_account_id = la.ed_library_access_account_id AND la.ed_library_access_deleted = 0 WHERE sa.ed_system_account_institute_code = ? AND ${whereClause} AND sa.ed_system_account_deleted = 0 ORDER BY COALESCE(la.ed_library_access_account_type, 'pending') DESC, e.ed_employee_name",
@@ -2680,7 +2680,7 @@
     },
     {
       "file": "Controllers/UserInstitutes.js",
-      "line": 1057,
+      "line": 1062,
       "table": "eduall_employees",
       "requiredColumn": "ed_employee_institute_code",
       "sql": "SELECT sa.ed_system_account_id, sa.ed_system_account_name AS username, sa.ed_system_account_employee AS employeeId, sa.ed_system_account_deleted, e.ed_employee_name, e.ed_employee_email, e.ed_employee_picture, e.ed_employee_charge, ua.ed_user_access_myinstitute, ua.ed_user_access_secretary, ua.ed_user_access_administration, ua.ed_user_access_finances, ua.ed_user_access_pedagogicalarea, ua.ed_user_access_transportation, ua.ed_user_access_library, ua.ed_user_access_system, ua.ed_user_access_configuration, ua.ed_user_access_portal FROM eduall_system_accounts sa INNER JOIN eduall_employees e ON sa.ed_system_account_employee = e.ed_employee_id AND e.ed_employee_deleted = 0 LEFT JOIN eduall_user_access ua ON sa.ed_system_account_id = ua.ed_user_access_usercode WHERE sa.ed_system_account_institute_code = ? AND sa.ed_system_account_app_type IS NULL AND sa.ed_system_account_deleted = 0 ORDER BY e.ed_employee_name",
@@ -2690,7 +2690,7 @@
     },
     {
       "file": "Controllers/UserInstitutes.js",
-      "line": 1579,
+      "line": 1584,
       "table": "eduall_employees",
       "requiredColumn": "ed_employee_institute_code",
       "sql": "SELECT ui.ed_user_institute_id, ui.ed_user_institute_code, ui.ed_user_institute_employeeCode, ui.ed_user_institute_userCode, ua.ed_user_account_name, ua.ed_user_account_email, ua.ed_user_account_picture, e.ed_employee_name, e.ed_employee_picture, e.ed_employee_id, e.ed_employee_email FROM eduall_user_institutes ui INNER JOIN eduall_user_accounts ua ON ui.ed_user_institute_userCode = ua.ed_user_account_id AND ua.ed_user_account_deleted = 0 INNER JOIN eduall_employees e ON ui.ed_user_institute_employeeCode = e.ed_employee_id AND e.ed_employee_deleted = 0 WHERE ui.ed_user_institute_code = ? AND ui.ed_user_institute_deleted = 0",
@@ -2700,7 +2700,7 @@
     },
     {
       "file": "Controllers/UserInstitutes.js",
-      "line": 1618,
+      "line": 1623,
       "table": "eduall_employees",
       "requiredColumn": "ed_employee_institute_code",
       "sql": "SELECT ui.*, ua.* FROM eduall_user_institutes ui INNER JOIN eduall_user_accounts ua ON ui.ed_user_institute_userCode = ua.ed_user_account_id AND ua.ed_user_account_deleted = 0 INNER JOIN eduall_employees e ON ui.ed_user_institute_employeeCode = e.ed_employee_id AND e.ed_employee_deleted = 0 WHERE ui.ed_user_institute_id = ? AND ui.ed_user_institute_deleted = 0",
