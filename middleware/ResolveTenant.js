@@ -1,0 +1,211 @@
+"use strict";
+
+const { DATABASE } = require("../config/Database");
+const platformBranding = require("../config/platformBranding");
+const {
+  hostToTenantSlug,
+  isAdminRequest,
+  isRootOrReservedHost,
+  isValidTenantSlug,
+  normalizeHost,
+  normalizeTenantSlug,
+} = require("./tenantResolverUtils");
+
+function trustedRequestHost(req) {
+  const trustProxy = String(process.env.TRUST_PROXY || "").toLowerCase();
+  if (
+    ["1", "true", "yes"].includes(trustProxy)
+    && req.headers["x-forwarded-host"]
+  ) {
+    return normalizeHost(String(req.headers["x-forwarded-host"]).split(",")[0]);
+  }
+  return normalizeHost(req.hostname || req.headers.host);
+}
+
+async function findTenantByHost(host) {
+  if (!host) return null;
+  const [rows] = await DATABASE.query(
+    `SELECT i.ed_institute_code AS instituteCode,
+            i.ed_tenant_slug AS slug,
+            i.ed_tenant_status AS tenantStatus,
+            i.ed_branding_version AS brandingVersion,
+            i.ed_institute_name AS displayName,
+            i.ed_institute_logo AS legacyLogoUrl,
+            i.ed_logo_urlcloudinary AS cloudinaryLogoUrl,
+            d.host AS domainHost,
+            d.status AS domainStatus
+       FROM eduall_institute_domains d
+       INNER JOIN eduall_institutes i
+         ON i.ed_institute_code = d.institute_code
+        AND i.ed_institute_deleted = 0
+        AND i.ed_institute_status = 1
+      WHERE d.host = ?
+      LIMIT 1`,
+    [host]
+  );
+  return rows?.[0] || null;
+}
+
+async function findTenantBySlug(slug) {
+  if (!slug) return null;
+  const [rows] = await DATABASE.query(
+    `SELECT ed_institute_code AS instituteCode,
+            ed_tenant_slug AS slug,
+            ed_tenant_status AS tenantStatus,
+            ed_branding_version AS brandingVersion,
+            ed_institute_name AS displayName,
+            ed_institute_logo AS legacyLogoUrl,
+            ed_logo_urlcloudinary AS cloudinaryLogoUrl
+       FROM eduall_institutes
+      WHERE ed_tenant_slug = ?
+        AND ed_institute_deleted = 0
+        AND ed_institute_status = 1
+      LIMIT 1`,
+    [slug]
+  );
+  return rows?.[0] || null;
+}
+
+function parseJson(value, fallback) {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === "object") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+async function loadTenantBranding(instituteCode) {
+  const [rows] = await DATABASE.query(
+    `SELECT b.display_name,
+            b.logo_url,
+            b.compact_logo_url,
+            b.horizontal_logo_url,
+            b.favicon_url,
+            b.auth_background_url,
+            b.dashboard_background_url,
+            b.auth_illustration_url,
+            b.primary_color,
+            b.secondary_color,
+            b.accent_color,
+            b.surface_color,
+            b.text_color,
+            b.heading_font,
+            b.body_font,
+            b.font_urls_json,
+            b.custom_css_variables_json,
+            b.version,
+            i.ed_branding_version
+       FROM eduall_institutes i
+       LEFT JOIN eduall_institute_branding b
+         ON b.institute_code = i.ed_institute_code
+      WHERE i.ed_institute_code = ?
+        AND i.ed_institute_deleted = 0
+      LIMIT 1`,
+    [instituteCode]
+  );
+  const row = rows?.[0];
+  if (!row) return { branding: platformBranding, version: 0 };
+
+  return {
+    branding: {
+      displayName: row.display_name || platformBranding.displayName,
+      logoUrl: row.logo_url || platformBranding.logoUrl,
+      compactLogoUrl: row.compact_logo_url || platformBranding.compactLogoUrl,
+      horizontalLogoUrl: row.horizontal_logo_url || platformBranding.horizontalLogoUrl,
+      faviconUrl: row.favicon_url || platformBranding.faviconUrl,
+      authBackgroundUrl: row.auth_background_url || platformBranding.authBackgroundUrl,
+      dashboardBackgroundUrl: row.dashboard_background_url || platformBranding.dashboardBackgroundUrl,
+      authIllustrationUrl: row.auth_illustration_url || platformBranding.authIllustrationUrl,
+      primaryColor: row.primary_color || platformBranding.primaryColor,
+      secondaryColor: row.secondary_color || platformBranding.secondaryColor,
+      accentColor: row.accent_color || platformBranding.accentColor,
+      surfaceColor: row.surface_color || platformBranding.surfaceColor,
+      textColor: row.text_color || platformBranding.textColor,
+      headingFont: row.heading_font || platformBranding.headingFont,
+      bodyFont: row.body_font || platformBranding.bodyFont,
+      fontUrls: parseJson(row.font_urls_json, platformBranding.fontUrls),
+      customCssVariables: parseJson(
+        row.custom_css_variables_json,
+        platformBranding.customCssVariables
+      ),
+    },
+    version: Number(row.version || row.ed_branding_version || 1),
+  };
+}
+
+async function resolveTenant(req) {
+  const host = trustedRequestHost(req);
+  const hostSlug = hostToTenantSlug(host);
+  const admin = isAdminRequest(req);
+  const querySlug = process.env.NODE_ENV !== "production" && !admin
+    ? normalizeTenantSlug(req.query?.tenant)
+    : null;
+
+  let row = isRootOrReservedHost(host) ? null : await findTenantByHost(host);
+  let source = row ? "host" : null;
+  if (!row && hostSlug) {
+    row = await findTenantBySlug(hostSlug);
+    source = row ? "subdomain" : "subdomain";
+  }
+  if (!row && querySlug && !admin && isValidTenantSlug(querySlug)) {
+    row = await findTenantBySlug(querySlug);
+    source = row ? "query" : "query";
+  }
+
+  const valid = Boolean(
+    row
+    && row.tenantStatus === "active"
+    && (!row.domainStatus || row.domainStatus === "active")
+  );
+
+  if (!valid) {
+    return {
+      tenant: null,
+      host,
+      isAdmin: admin,
+      source,
+      status: (hostSlug || querySlug) ? "not_found" : "platform",
+      branding: platformBranding,
+      brandingVersion: 0,
+    };
+  }
+
+  const branding = await loadTenantBranding(row.instituteCode);
+  return {
+    tenant: {
+      instituteCode: row.instituteCode,
+      slug: row.slug,
+      source,
+      brandingVersion: branding.version,
+      host: row.domainHost || host,
+    },
+    host,
+    isAdmin: admin,
+    source,
+    status: "active",
+    branding: branding.branding,
+    brandingVersion: branding.version,
+  };
+}
+
+async function ResolveTenant(req, _res, next) {
+  try {
+    const resolution = await resolveTenant(req);
+    req.tenant = resolution.tenant;
+    req.tenantResolution = resolution;
+    req.isAdminRequest = resolution.isAdmin;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = ResolveTenant;
+module.exports.findTenantByHost = findTenantByHost;
+module.exports.findTenantBySlug = findTenantBySlug;
+module.exports.isAdminRequest = isAdminRequest;
+module.exports.loadTenantBranding = loadTenantBranding;
+module.exports.resolveTenant = resolveTenant;
+module.exports.trustedRequestHost = trustedRequestHost;

@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const { TokenExpiredError } = jwt;
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
+const { requireUserTenantAccess } = require("../auth/tenantAccess");
 
 const VerifyToken = async (req, res, next) => {
     const token = req.session?.user?.eduall_user_session_refreshToken || null;
@@ -23,6 +24,37 @@ const VerifyToken = async (req, res, next) => {
             decoded = refreshed.decoded;
         }
         req.user = decoded;
+
+        const sessionUser = req.session?.user || {};
+        const sessionUserId = Number(sessionUser.eduall_user_session_ID);
+        const tokenUserId = Number(decoded.cr_usercode);
+        if (!sessionUserId || !tokenUserId || sessionUserId !== tokenUserId) {
+            return res.status(401).json({
+                success: false,
+                code: "SESSION_USER_MISMATCH",
+                msg: "A sessão não corresponde ao utilizador autenticado.",
+            });
+        }
+
+        if (req.tenant) {
+            const sessionTenant = sessionUser.eduall_user_session_curentinstitute;
+            const tokenTenant = decoded.tenantId || decoded.cr_institutecode;
+            if (
+                sessionTenant !== req.tenant.instituteCode
+                || (tokenTenant && tokenTenant !== req.tenant.instituteCode)
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    code: "TENANT_SESSION_MISMATCH",
+                    msg: "A sessão não pertence à escola deste subdomínio.",
+                });
+            }
+            req.tenantContext = await requireUserTenantAccess(
+                sessionUserId,
+                req.tenant.instituteCode
+            );
+        }
+
         return next();
     } catch (error) {
         if (!(error instanceof TokenExpiredError)) {

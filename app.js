@@ -200,6 +200,7 @@ const dbConfig = require("./config/DatabaseCredentials");
    const ASSETS_DIR = path.resolve(__dirname, "assets");
    const VIDEOS_DIR = path.resolve(__dirname, "videos");
    const VerifyToken = safeRequire("./middleware/VerifyToken", "middleware/VerifyToken");
+   const ResolveTenant = safeRequire("./middleware/ResolveTenant", "middleware/ResolveTenant");
    const publicImageDirs = new Set([
      "logos",
      "pagescovers",
@@ -226,6 +227,14 @@ const dbConfig = require("./config/DatabaseCredentials");
      res.setHeader("Cache-Control", "private, max-age=3600");
      return VerifyToken(req, res, () => express.static(IMAGES_DIR, privateStaticOpts)(req, res, next));
    });
+   if (ResolveTenant) app.use(ResolveTenant);
+   const AdminTenantRedirect = safeRequire("./middleware/AdminTenantRedirect", "middleware/AdminTenantRedirect");
+   if (AdminTenantRedirect) app.use(AdminTenantRedirect);
+
+   const tenantContextController = safeRequire("./Controllers/TenantContext", "Controllers/TenantContext");
+   if (tenantContextController?.publicTenantContext) {
+     app.get("/api/public/tenant-context", tenantContextController.publicTenantContext);
+   }
  
    // Cloudinary
    if (cloudinary) {

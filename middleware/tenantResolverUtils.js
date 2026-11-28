@@ -6,6 +6,25 @@ const RESERVED_LABELS = new Set([
   "www", "api", "admin", "auth", "app", "portal", "static", "assets",
 ]);
 
+const ADMIN_ROUTE_PREFIXES = Object.freeze([
+  "/Dashboard",
+  "/dashboard",
+  "/admin",
+  "/students",
+  "/StudentsGrid",
+  "/employees",
+  "/hr",
+  "/libraryapp",
+  "/principal-portal",
+  "/monitoring_dashboard",
+  "/settings",
+  "/about_institute",
+  "/university",
+  "/feespayments",
+  "/Invoicing",
+  "/invoicing",
+]);
+
 function normalizeTenantSlug(value) {
   return String(value || "")
     .normalize("NFKD")
@@ -67,10 +86,19 @@ function isRootOrReservedHost(host, env = process.env) {
   });
 }
 
+function isAdminRequest(req) {
+  const pathname = String(req.path || req.originalUrl || "/").split("?")[0];
+  return ADMIN_ROUTE_PREFIXES.some((prefix) => (
+    pathname === prefix || pathname.startsWith(`${prefix}/`)
+  ));
+}
+
 module.exports = {
+  ADMIN_ROUTE_PREFIXES,
   RESERVED_LABELS,
   configuredBaseDomains,
   hostToTenantSlug,
+  isAdminRequest,
   isRootOrReservedHost,
   isValidTenantSlug,
   normalizeHost,
