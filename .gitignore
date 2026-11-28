@@ -10,3 +10,4 @@ models/
 moderation/.venv/
 moderation/node_modules/
 moderation/__pycache__/
+backups/
