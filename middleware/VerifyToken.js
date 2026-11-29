@@ -6,6 +6,18 @@ const { authorizeRouteAccess } = require("../services/accessControl");
 
 const VerifyToken = async (req, res, next) => {
     const token = req.session?.user?.eduall_user_session_refreshToken || null;
+    const hasHostTenant = ["host", "subdomain"].includes(req.tenant?.source);
+    const isLegacyAssetRequest =
+        /^\/(?:images|assets|videos)(?:\/|$)/.test(req.originalUrl || "")
+        || /^\/(?:images|assets|videos)(?:\/|$)/.test(req.path || "");
+
+    if (req.isAdminRequest && !hasHostTenant && !isLegacyAssetRequest) {
+        return res.status(403).json({
+            success: false,
+            code: "ADMIN_SUBDOMAIN_REQUIRED",
+            msg: "A área administrativa exige o subdomínio da escola.",
+        });
+    }
 
     if (!token) {
         return res.status(401).json({
@@ -27,6 +39,16 @@ const VerifyToken = async (req, res, next) => {
         req.user = decoded;
 
         const sessionUser = req.session?.user || {};
+        const isAdminSession = Number(decoded.cr_usertype) === 0
+            || Boolean(sessionUser.eduall_user_session_username);
+        if (isAdminSession && !hasHostTenant && !isLegacyAssetRequest) {
+            return res.status(403).json({
+                success: false,
+                code: "ADMIN_SUBDOMAIN_REQUIRED",
+                msg: "A área administrativa exige o subdomínio da escola.",
+            });
+        }
+
         const sessionUserId = Number(sessionUser.eduall_user_session_ID);
         const tokenUserId = Number(decoded.cr_usercode);
         if (!sessionUserId || !tokenUserId || sessionUserId !== tokenUserId) {

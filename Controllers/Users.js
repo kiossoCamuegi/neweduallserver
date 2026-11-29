@@ -156,6 +156,7 @@ const issueTokens = (payload) => {
     cr_code:        payload.cr_user_largecode,
     cr_username:    payload.cr_username,
     cr_useremail:   payload.cr_useremail,
+    cr_usertype:    payload.cr_usertype,
     ...(payload.tenantId ? {
       tenantId: payload.tenantId,
       cr_institutecode: payload.cr_institutecode || payload.tenantId,
@@ -875,6 +876,32 @@ const Login = async (req, res) => {
       }
     } catch {
       return invalidCredentials("tenant_membership_denied");
+    }
+
+    const tenantSource = req.tenant?.source;
+    if (!["host", "subdomain"].includes(tenantSource)) {
+      setLastAdminTenant(req, res, selectedTenant.slug);
+      await auditSecurityEvent({
+        req,
+        eventType: "LOGIN",
+        outcome: "subdomain_required",
+        instituteCode,
+        userIdentifier: identifier,
+        metadata: { source: selectionSource, loginType: "username" },
+      });
+      return res.status(409).json({
+        success: false,
+        error: {
+          code: "TENANT_SUBDOMAIN_REQUIRED",
+          params: { instituteCode, slug: selectedTenant.slug },
+        },
+        errorCode: "TENANT_SUBDOMAIN_REQUIRED",
+        msg: "Aceda através do endereço da sua escola.",
+        tenant: {
+          instituteCode,
+          slug: selectedTenant.slug,
+        },
+      });
     }
 
     try {
@@ -1820,7 +1847,7 @@ const GetUserAccounAccess = async (req, res) => {
           AND i.ed_institute_deleted = 0
         WHERE sa.ed_system_account_userid = ?
           AND sa.ed_system_account_institute_code = ?
-          AND sa.ed_system_account_app_type IS NULL
+          AND COALESCE(sa.ed_system_account_app_type, '') = ''
           AND sa.ed_system_account_deleted = 0
           AND (? IS NULL OR sa.ed_system_account_name = ?)
         LIMIT 1`,

@@ -35,7 +35,7 @@ function RequirePermission(permission) {
           WHERE sa.ed_system_account_userid = ?
             AND sa.ed_system_account_institute_code = ?
             AND sa.ed_system_account_deleted = 0
-            AND sa.ed_system_account_app_type IS NULL
+            AND COALESCE(sa.ed_system_account_app_type, '') = ''
           LIMIT 1`,
         [userId, instituteCode]
       );

@@ -13,6 +13,7 @@ function refreshPayload(decoded) {
     cr_code: decoded.cr_code,
     cr_username: decoded.cr_username,
     cr_useremail: decoded.cr_useremail,
+    cr_usertype: decoded.cr_usertype,
     ...((decoded.tenantId || decoded.cr_institutecode)
       ? {
           tenantId: decoded.tenantId || decoded.cr_institutecode,

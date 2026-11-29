@@ -194,8 +194,10 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       ed_user_account_password: password,
     },
   });
-  assert.equal(ignoredBodyTenant.status, 200, ignoredBodyTenant.text);
+  assert.equal(ignoredBodyTenant.status, 409, ignoredBodyTenant.text);
+  assert.equal(ignoredBodyTenant.json.errorCode, "TENANT_SUBDOMAIN_REQUIRED");
   assert.equal(ignoredBodyTenant.json.tenant.instituteCode, "DEV-ESCOLA-A");
+  assert.equal(ignoredBodyTenant.json.tenant.slug, "escola-a");
 
   const contextA = await request({
     host: hostA,
@@ -215,20 +217,25 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
 
   const cookieA = await login(hostA, adminA);
   const cookieB = await login(hostB, adminB);
-  const rootCookie = await login("localhost:3000", adminA);
-  const unknownHostCookie = await login(
-    "escola-inexistente.localhost:3000",
-    adminA
-  );
-  assert.ok(rootCookie);
-  assert.ok(unknownHostCookie);
-  const rootLoginToken = await request({
-    host: "localhost:3000",
-    path: "/token",
-    cookie: rootCookie,
+  const unknownHostLogin = await request({
+    host: "escola-inexistente.localhost:3000",
+    path: "/login",
+    method: "POST",
+    body: {
+      ed_user_account_email: adminA,
+      ed_user_account_password: password,
+    },
   });
-  assert.equal(rootLoginToken.status, 200, rootLoginToken.text);
-  assert.equal(rootLoginToken.json.cr_institutecode, "DEV-ESCOLA-A");
+  assert.equal(unknownHostLogin.status, 409, unknownHostLogin.text);
+  assert.equal(unknownHostLogin.json.errorCode, "TENANT_SUBDOMAIN_REQUIRED");
+  assert.equal(unknownHostLogin.json.tenant.slug, "escola-a");
+  const rootAdminApi = await request({
+    host: "localhost:3000",
+    path: "/eduallgetuseraccess/get/5",
+    cookie: cookieA,
+  });
+  assert.equal(rootAdminApi.status, 403);
+  assert.equal(rootAdminApi.json.code, "ADMIN_SUBDOMAIN_REQUIRED");
   const sessionContext = await request({
     host: "localhost:3000",
     path: "/api/public/tenant-context",
@@ -478,7 +485,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     path: privateAssetUrl,
     cookie: cookieA,
   });
-  assert.equal(foreignAsset.status, 404);
+  assert.ok([403, 404].includes(foreignAsset.status));
   assert.equal(foreignAsset.text, "");
   const ownAsset = await request({
     host: hostB,
