@@ -5,6 +5,7 @@ const { domainToASCII } = require("node:url");
 const RESERVED_LABELS = new Set([
   "www", "api", "admin", "auth", "app", "portal", "static", "assets",
 ]);
+const ROOT_LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "[::1]"]);
 
 const ADMIN_ROUTE_PREFIXES = Object.freeze([
   "/Dashboard",
@@ -46,8 +47,15 @@ function normalizeHost(value) {
   const raw = String(value || "").trim().toLowerCase();
   if (!raw) return "";
 
-  const withoutPort = raw.replace(/:\d+$/, "").replace(/\.$/, "");
-  return domainToASCII(withoutPort).toLowerCase();
+  let host = raw;
+  if (host.startsWith("[")) {
+    const closingBracket = host.indexOf("]");
+    host = closingBracket > 0 ? host.slice(1, closingBracket) : host;
+  } else if ((host.match(/:/g) || []).length <= 1) {
+    host = host.replace(/:\d+$/, "");
+  }
+  host = host.replace(/\.$/, "");
+  return (domainToASCII(host) || host).toLowerCase();
 }
 
 function configuredBaseDomains(env = process.env) {
@@ -82,6 +90,7 @@ function hostToTenantSlug(host, env = process.env) {
 
 function isRootOrReservedHost(host, env = process.env) {
   const normalized = normalizeHost(host);
+  if (ROOT_LOOPBACK_HOSTS.has(normalized)) return true;
   const bases = configuredBaseDomains(env);
   if (bases.includes(normalized)) return true;
   return bases.some((base) => {

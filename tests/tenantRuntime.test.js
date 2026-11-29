@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { isAdminRequest } = require("../middleware/tenantResolverUtils");
+const { isAdminRequest, isRootOrReservedHost } = require("../middleware/tenantResolverUtils");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -15,6 +15,12 @@ test("distingue pedidos administrativos de páginas públicas", () => {
   assert.equal(isAdminRequest({ path: "/students/123" }), true);
   assert.equal(isAdminRequest({ path: "/login" }), false);
   assert.equal(isAdminRequest({ path: "/WorkSpaces" }), false);
+});
+
+test("reconhece loopback como host raiz", () => {
+  assert.equal(isRootOrReservedHost("127.0.0.1"), true);
+  assert.equal(isRootOrReservedHost("::1"), true);
+  assert.equal(isRootOrReservedHost("localhost"), true);
 });
 
 test("resolver respeita Host primeiro e query apenas em desenvolvimento", () => {
