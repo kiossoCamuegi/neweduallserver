@@ -7,6 +7,7 @@ const express = require("express");
 const multer = require("multer");
 const { DATABASE } = require("../config/Database");
 const platformBranding = require("../config/platformBranding");
+const resolveBrandingFavicon = require("../config/brandingFavicon");
 const RequirePermission = require("../middleware/RequirePermission");
 const { RegisterAuditAction } = require("./Auditory");
 const {
@@ -137,6 +138,10 @@ function validateBranding(body) {
     "logoUrl", "compactLogoUrl", "horizontalLogoUrl", "faviconUrl",
     "authBackgroundUrl", "dashboardBackgroundUrl", "authIllustrationUrl",
   ]) {
+    if (field === "faviconUrl" && (branding.logoUrl || branding.compactLogoUrl)) {
+      branding.faviconUrl = null;
+      continue;
+    }
     const raw = body?.[field];
     if (!raw) branding[field] = null;
     else {
@@ -145,6 +150,10 @@ function validateBranding(body) {
       branding[field] = safe;
     }
   }
+  if (branding.logoUrl || branding.compactLogoUrl) {
+    branding.faviconUrl = null;
+  }
+  branding.faviconUrl = resolveBrandingFavicon(branding);
 
   const fontUrls = Array.isArray(body?.fontUrls) ? body.fontUrls : [];
   branding.fontUrls = fontUrls.filter(safeAssetUrl).slice(0, 8);
@@ -170,13 +179,47 @@ function validateBranding(body) {
   return { branding, errors, contrastRatio: ratio };
 }
 
-async function getBranding(req, res) {
-  const current = await loadTenantBranding(req.tenant.instituteCode);
-  res.setHeader("Cache-Control", "private, no-store");
-  return res.json(current);
+async function getBranding(req, res, next) {
+  try {
+    const current = await loadTenantBranding(req.tenant.instituteCode);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.json(current);
+  } catch (error) {
+    return next(error);
+  }
 }
 
-async function updateBranding(req, res) {
+function schedulePostSaveNotifications({
+  req,
+  res,
+  instituteCode,
+  version,
+}) {
+  setImmediate(() => {
+    const io = req.app?.get?.("io") || res.app?.get?.("io");
+    try {
+      io?.to(`inst:${instituteCode}`).emit(
+        SOCKET_EVENTS.BRANDING_UPDATED,
+        { instituteCode, version }
+      );
+    } catch (error) {
+      console.warn("[tenant-branding] notificação em tempo real falhou:", error.message);
+    }
+
+    void RegisterAuditAction({
+      session: req.session,
+      res,
+      req,
+      action: 2,
+      form: "Branding",
+      description: `Atualizou o branding para a versão ${version}`,
+    }).catch((error) => {
+      console.warn("[tenant-branding] auditoria assíncrona falhou:", error.message);
+    });
+  });
+}
+
+async function updateBranding(req, res, next) {
   const validation = validateBranding(req.body);
   if (validation.errors.length) {
     return res.status(422).json({
@@ -188,9 +231,12 @@ async function updateBranding(req, res) {
   }
 
   const b = validation.branding;
-  const connection = await DATABASE.getConnection();
+  let connection;
+  let transactionOpen = false;
   try {
+    connection = await DATABASE.getConnection();
     await connection.beginTransaction();
+    transactionOpen = true;
     await connection.query(
       `INSERT INTO eduall_institute_branding
         (institute_code, display_name, logo_url, compact_logo_url,
@@ -239,42 +285,41 @@ async function updateBranding(req, res) {
       [version, req.tenant.instituteCode]
     );
     await connection.commit();
+    transactionOpen = false;
     clearTenantBrandingCache(req.tenant.instituteCode);
 
-    void RegisterAuditAction({
-      session: req.session,
-      res,
-      req,
-      action: 2,
-      form: "Branding",
-      description: `Atualizou o branding para a versão ${version}`,
-    }).catch((error) => {
-      console.warn("[tenant-branding] auditoria assíncrona falhou:", error.message);
-    });
-    const io = req.app?.get?.("io") || res.app?.get?.("io");
-    io?.to(`inst:${req.tenant.instituteCode}`).emit(
-      SOCKET_EVENTS.BRANDING_UPDATED,
-      { instituteCode: req.tenant.instituteCode, version }
-    );
-    return res.json({
+    res.status(200).json({
       success: true,
       branding: b,
       version,
       contrastRatio: validation.contrastRatio,
     });
+    schedulePostSaveNotifications({
+      req,
+      res,
+      instituteCode: req.tenant.instituteCode,
+      version,
+    });
+    return undefined;
   } catch (error) {
-    await connection.rollback();
-    throw error;
+    if (connection && transactionOpen) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.warn("[tenant-branding] rollback falhou:", rollbackError.message);
+      }
+    }
+    return next(error);
   } finally {
-    connection.release();
+    connection?.release();
   }
 }
 
-async function resetBranding(req, res) {
+async function resetBranding(req, res, next) {
   const previousBody = req.body;
   req.body = { ...platformBranding };
   try {
-    return await updateBranding(req, res);
+    return await updateBranding(req, res, next);
   } finally {
     req.body = previousBody;
   }

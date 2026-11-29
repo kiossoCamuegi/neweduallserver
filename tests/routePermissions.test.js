@@ -18,6 +18,8 @@ test("classifica ações funcionais por método e intenção", () => {
 
 test("rotas privadas conhecidas têm módulo declarado", () => {
   assert.equal(matchRoutePermission("GET", "/eduallfeepaymentsapi/get").module, "finance");
+  assert.equal(matchRoutePermission("GET", "/eduallstudents/page/get/").module, "pedagogy");
+  assert.equal(matchRoutePermission("GET", "/eduallstudents/summary/get/").module, "pedagogy");
   assert.equal(matchRoutePermission("PUT", "/eduallstudentdelete/delete/1").module, "pedagogy");
   assert.equal(matchRoutePermission("GET", "/edualllibrarybooksapi/get").module, "library");
   assert.equal(matchRoutePermission("GET", "/api/hr/bootstrap").app, "hr");

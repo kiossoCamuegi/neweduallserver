@@ -331,6 +331,310 @@ const GetStudents = async (req, res) => {
   }
 };
 
+const STUDENT_PAGE_SELECT = `
+  SELECT
+    s.ed_student_id, s.ed_student_code, s.ed_student_name,
+    s.ed_student_picture, s.ed_student_phone, s.ed_student_email,
+    s.ed_student_rfid_code, s.ed_student_identityCard,
+    s.ed_student_birthday, s.ed_student_class,
+    s.ed_student_scholarshipHolder, s.ed_student_status,
+    s.ed_student_gender, s.ed_student_dropout,
+    s.ed_student_dropout_date, s.ed_student_dropout_reason,
+    c.ed_class_title, ci.ed_cicle_title,
+    al.ed_academic_level_title, cr.ed_classroom_title, co.ed_course_title
+`;
+
+const OPTIONAL_STUDENT_COLUMNS = [
+  "ed_student_transferred",
+  "ed_student_transfer_date",
+  "ed_student_transfer_destination",
+  "ed_student_transfer_reason",
+];
+let optionalStudentColumnsPromise = null;
+
+async function getOptionalStudentColumns() {
+  if (!optionalStudentColumnsPromise) {
+    optionalStudentColumnsPromise = DATABASE.query(
+      `SELECT COLUMN_NAME
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'eduall_students'
+         AND COLUMN_NAME IN (${OPTIONAL_STUDENT_COLUMNS.map(() => "?").join(",")})`,
+      OPTIONAL_STUDENT_COLUMNS
+    )
+      .then(([rows]) => new Set(rows.map((row) => row.COLUMN_NAME)))
+      .catch(() => new Set());
+  }
+  return optionalStudentColumnsPromise;
+}
+
+function optionalStudentSelect(columns) {
+  return columns.has("ed_student_transferred")
+    ? `s.ed_student_transferred, s.ed_student_transfer_date,
+       s.ed_student_transfer_destination, s.ed_student_transfer_reason`
+    : `0 AS ed_student_transferred, NULL AS ed_student_transfer_date,
+       NULL AS ed_student_transfer_destination, NULL AS ed_student_transfer_reason`;
+}
+
+const STUDENT_PAGE_JOINS = `
+  FROM eduall_students s
+  LEFT JOIN eduall_class c
+    ON s.ed_student_class = c.ed_class_id
+   AND c.ed_class_deleted = 0
+  LEFT JOIN eduall_cicles ci
+    ON ci.ed_cicle_id = c.ed_class_cicle
+   AND ci.ed_cicle_deleted = 0
+  LEFT JOIN eduall_academic_level al
+    ON al.ed_academic_level_id = c.ed_class_academic_level
+   AND al.ed_academic_level_deleted = 0
+  LEFT JOIN eduall_classrooms cr
+    ON cr.ed_classroom_id = c.ed_class_room
+   AND cr.ed_classroom_deleted = 0
+  LEFT JOIN eduall_courses co
+    ON co.ed_course_id = c.ed_class_course
+   AND co.ed_course_deleted = 0
+`;
+
+const STUDENT_DUPLICATE_FILTER = `
+  AND NOT (
+    s.ed_student_class = 0
+    AND EXISTS (
+      SELECT 1
+      FROM eduall_students s2
+      WHERE s2.ed_student_name = s.ed_student_name
+        AND s2.ed_student_institute_code = s.ed_student_institute_code
+        AND s2.ed_student_deleted = 0
+        AND s2.ed_student_class != 0
+        AND s2.ed_student_id != s.ed_student_id
+    )
+  )
+`;
+
+function buildStudentListFilter(req, instituteCode) {
+  const search = String(req.query.search || "").trim().slice(0, 120);
+  const clauses = [
+    "s.ed_student_deleted = 0",
+    "s.ed_student_institute_code = ?",
+  ];
+  const params = [instituteCode];
+
+  if (search) {
+    const like = `%${search}%`;
+    clauses.push(`(
+      s.ed_student_name LIKE ?
+      OR s.ed_student_code LIKE ?
+      OR s.ed_student_email LIKE ?
+    )`);
+    params.push(like, like, like);
+  }
+
+  return {
+    where: `${clauses.join(" AND ")} ${STUDENT_DUPLICATE_FILTER}`,
+    params,
+    search,
+  };
+}
+
+async function loadEnrollmentsForStudents(req, res, instituteCode, studentIds) {
+  if (!studentIds.length) return new Map();
+  try {
+    const placeholders = studentIds.map(() => "?").join(",");
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT
+         e.ed_enrollment_id, e.ed_enrollment_student,
+         e.ed_enrollment_service, e.ed_enrollment_class,
+         e.ed_enrollment_academic_year, e.ed_enrollment_invoice_code,
+         e.ed_enrollment_invoice_file, e.ed_enrollment_registerDate,
+         e.ed_enrollment_paid_value, e.ed_enrollment_currency,
+         e.ed_enrollment_payment_method_id, e.ed_enrollment_payment_bank,
+         e.ed_enrollment_payment_place, e.ed_enrollment_bordereau,
+         e.ed_enrollment_bordereau_amount, e.ed_enrollment_balance_used,
+         ay.ed_academic_year_title,
+         cl.ed_class_title AS ed_enrollment_class_title
+       FROM eduall_enrollment e
+       LEFT JOIN eduall_academic_year ay
+         ON ay.ed_academic_year_id = e.ed_enrollment_academic_year
+        AND ay.ed_academic_year_deleted = 0
+       LEFT JOIN eduall_class cl
+         ON cl.ed_class_id = e.ed_enrollment_class
+        AND cl.ed_class_deleted = 0
+       WHERE e.ed_enrollment_deleted = 0
+         AND e.ed_enrollment_institute_code = ?
+         AND e.ed_enrollment_student IN (${placeholders})
+       ORDER BY e.ed_enrollment_registerDate DESC`,
+      [instituteCode, ...studentIds],
+      true,
+      { db: "eduall_enrollment", type: "select", data: req }
+    );
+    const grouped = new Map();
+    (rows || []).forEach((row) => {
+      const id = row.ed_enrollment_student;
+      if (!grouped.has(id)) grouped.set(id, []);
+      grouped.get(id).push(row);
+    });
+    return grouped;
+  } catch (error) {
+    console.warn("[students:page] histórico de matrículas indisponível:", error.message);
+    return new Map();
+  }
+}
+
+const GetStudentsPage = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.max(1, Math.min(requestedLimit, 100))
+      : 25;
+    const offset = (page - 1) * limit;
+    const { where, params } = buildStudentListFilter(req, instituteCode);
+    const sortColumns = {
+      name: "s.ed_student_name",
+      code: "s.ed_student_code",
+      class: "c.ed_class_title",
+      status: "s.ed_student_status",
+      index: "s.ed_student_id",
+    };
+    const sortColumn = sortColumns[String(req.query.sort || "name")] || sortColumns.name;
+    const order = String(req.query.order || "asc").toLowerCase() === "desc" ? "DESC" : "ASC";
+    const optionalColumns = await getOptionalStudentColumns();
+
+    const [countRows, rows] = await Promise.all([
+      ExecuteQuery(
+        res,
+        `SELECT COUNT(*) AS total
+         ${STUDENT_PAGE_JOINS}
+         WHERE ${where}`,
+        params,
+        true,
+        { db: "eduall_students", type: "select", data: req }
+      ),
+      ExecuteQuery(
+        res,
+        `${STUDENT_PAGE_SELECT},
+         ${optionalStudentSelect(optionalColumns)}
+         ${STUDENT_PAGE_JOINS}
+         WHERE ${where}
+         ORDER BY ${sortColumn} ${order}, s.ed_student_id ASC
+         LIMIT ${limit} OFFSET ${offset}`,
+        params,
+        true,
+        { db: "eduall_students", type: "select", data: req }
+      ),
+    ]);
+
+    const total = Number(countRows?.[0]?.total || 0);
+    const ids = rows.map((row) => row.ed_student_id);
+    const enrollmentsByStudent = await loadEnrollmentsForStudents(
+      req,
+      res,
+      instituteCode,
+      ids
+    );
+    const data = rows.map((student) => {
+      const history = enrollmentsByStudent.get(student.ed_student_id) || [];
+      return {
+        ...student,
+        ed_student_enrollments: history,
+        ed_student_is_enrolled: history.length ? 1 : 0,
+        ed_student_last_enrollment: history[0] || null,
+      };
+    });
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    return res.status(200).json({
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      },
+    });
+  } catch (error) {
+    console.error("[students:page]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Falha ao carregar a lista de estudantes.",
+    });
+  }
+};
+
+const GetStudentsSummary = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const { where, params } = buildStudentListFilter(req, instituteCode);
+    const optionalColumns = await getOptionalStudentColumns();
+    const transferredSql = optionalColumns.has("ed_student_transferred")
+      ? "s.ed_student_transferred = 1"
+      : "0 = 1";
+    const [statsRows, classRows] = await Promise.all([
+      ExecuteQuery(
+        res,
+        `SELECT
+           COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN s.ed_student_gender = 'female' THEN 1 ELSE 0 END), 0) AS female,
+           COALESCE(SUM(CASE WHEN s.ed_student_gender = 'male' THEN 1 ELSE 0 END), 0) AS male,
+           COALESCE(SUM(CASE WHEN s.ed_student_status = 1 THEN 1 ELSE 0 END), 0) AS active,
+           COALESCE(SUM(CASE WHEN COALESCE(s.ed_student_status, 0) != 1 THEN 1 ELSE 0 END), 0) AS inactive,
+           COALESCE(SUM(CASE WHEN s.ed_student_dropout = 1 THEN 1 ELSE 0 END), 0) AS dropout,
+           COALESCE(SUM(CASE WHEN ${transferredSql} THEN 1 ELSE 0 END), 0) AS transferred,
+           COALESCE(SUM(CASE WHEN TRIM(COALESCE(s.ed_student_rfid_code, '')) != '' THEN 1 ELSE 0 END), 0) AS withRfid,
+           COALESCE(SUM(CASE WHEN s.ed_student_scholarshipHolder = 1 THEN 1 ELSE 0 END), 0) AS scholarship
+         ${STUDENT_PAGE_JOINS}
+         WHERE ${where}`,
+        params,
+        true,
+        { db: "eduall_students", type: "select", data: req }
+      ),
+      ExecuteQuery(
+        res,
+        `SELECT
+           COALESCE(NULLIF(TRIM(c.ed_class_title), ''), 'Sem turma') AS label,
+           COUNT(*) AS value
+         ${STUDENT_PAGE_JOINS}
+         WHERE ${where}
+         GROUP BY label
+         ORDER BY value DESC
+         LIMIT 12`,
+        params,
+        true,
+        { db: "eduall_students", type: "select", data: req }
+      ),
+    ]);
+
+    const stats = statsRows?.[0] || {};
+    return res.status(200).json({
+      data: {
+        total: Number(stats.total || 0),
+        female: Number(stats.female || 0),
+        male: Number(stats.male || 0),
+        active: Number(stats.active || 0),
+        inactive: Number(stats.inactive || 0),
+        dropout: Number(stats.dropout || 0),
+        transferred: Number(stats.transferred || 0),
+        withRfid: Number(stats.withRfid || 0),
+        scholarship: Number(stats.scholarship || 0),
+        classes: (classRows || []).map((row) => ({
+          label: row.label,
+          value: Number(row.value || 0),
+        })),
+      },
+    });
+  } catch (error) {
+    console.error("[students:summary]", error);
+    return res.status(500).json({
+      success: false,
+      message: "Falha ao carregar o resumo de estudantes.",
+    });
+  }
+};
+
 // ──────────────────────────────────────────────────────────────
 // ── GET STUDENTS BY CLASS
 // ──────────────────────────────────────────────────────────────
@@ -3310,6 +3614,7 @@ const GetStudentOldClasses = async (req, res) => {
 
 module.exports = {
   GetStudents, GetSingleStudent,
+  GetStudentsPage, GetStudentsSummary,
   GetSingleStudentByCode, GetStudentsByClass,
   RegisterStudent, StudentDelete,
   getSingleStudentByInstitute, StudentDropoutUpdate,

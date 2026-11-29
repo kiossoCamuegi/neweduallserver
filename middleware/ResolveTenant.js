@@ -2,6 +2,7 @@
 
 const { DATABASE } = require("../config/Database");
 const platformBranding = require("../config/platformBranding");
+const resolveBrandingFavicon = require("../config/brandingFavicon");
 const brandingCache = new Map();
 const {
   hostToTenantSlug,
@@ -131,13 +132,22 @@ async function loadTenantBranding(instituteCode) {
   const cacheKey = `${instituteCode}:${row.version || row.ed_branding_version || 1}`;
   if (brandingCache.has(cacheKey)) return brandingCache.get(cacheKey);
 
+  const logoUrl = row.logo_url || platformBranding.logoUrl;
+  const compactLogoUrl = row.compact_logo_url || platformBranding.compactLogoUrl;
   const result = {
     branding: {
       displayName: row.display_name || platformBranding.displayName,
-      logoUrl: row.logo_url || platformBranding.logoUrl,
-      compactLogoUrl: row.compact_logo_url || platformBranding.compactLogoUrl,
+      logoUrl,
+      compactLogoUrl,
       horizontalLogoUrl: row.horizontal_logo_url || platformBranding.horizontalLogoUrl,
-      faviconUrl: row.favicon_url || platformBranding.faviconUrl,
+      faviconUrl: resolveBrandingFavicon(
+        {
+          logoUrl,
+          compactLogoUrl,
+          faviconUrl: row.favicon_url || platformBranding.faviconUrl,
+        },
+        platformBranding.faviconUrl
+      ),
       authBackgroundUrl: row.auth_background_url || platformBranding.authBackgroundUrl,
       dashboardBackgroundUrl: row.dashboard_background_url || platformBranding.dashboardBackgroundUrl,
       authIllustrationUrl: row.auth_illustration_url || platformBranding.authIllustrationUrl,

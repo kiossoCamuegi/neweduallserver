@@ -13,6 +13,7 @@ const {
   validateBranding,
 } = require("../Controllers/TenantBranding");
 const platformBranding = require("../config/platformBranding");
+const resolveBrandingFavicon = require("../config/brandingFavicon");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
@@ -38,6 +39,29 @@ test("aceita branding válido e calcula contraste", () => {
   });
   assert.deepEqual(result.errors, []);
   assert.ok(result.contrastRatio >= 4.5);
+  assert.equal(result.branding.faviconUrl, "/tenant-assets/escola-a/logo.png");
+});
+
+test("small logo substitui o favicon configurado anteriormente", () => {
+  assert.equal(resolveBrandingFavicon({
+    logoUrl: "/tenant-assets/escola-a/small.png",
+    compactLogoUrl: null,
+    faviconUrl: "/favicon-antigo.ico",
+  }), "/tenant-assets/escola-a/small.png");
+
+  assert.equal(resolveBrandingFavicon({
+    logoUrl: null,
+    compactLogoUrl: null,
+    faviconUrl: "/favicon.ico",
+  }), "/favicon.ico");
+
+  const result = validateBranding({
+    ...platformBranding,
+    logoUrl: "/tenant-assets/escola-a/small.png",
+    faviconUrl: "http://favicon-invalido.example/icon.png",
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.branding.faviconUrl, "/tenant-assets/escola-a/small.png");
 });
 
 test("detecta tipo real por magic bytes", () => {
@@ -63,4 +87,15 @@ test("reposição usa o request original e responde mesmo sem socket", () => {
   assert.match(source, /const io = req\.app\?\.get\?\.\("io"\) \|\| res\.app\?\.get\?\.\("io"\)/);
   assert.match(source, /void RegisterAuditAction/);
   assert.doesNotMatch(source, /await RegisterAuditAction/);
+});
+
+test("resposta do update não depende de auditoria nem de sockets", () => {
+  const source = read("Controllers/TenantBranding.js");
+  const responseIndex = source.indexOf("res.status(200).json");
+  const notificationIndex = source.indexOf(
+    "schedulePostSaveNotifications({",
+    responseIndex
+  );
+  assert.ok(responseIndex > 0);
+  assert.ok(notificationIndex > responseIndex);
 });

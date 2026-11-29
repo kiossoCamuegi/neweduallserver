@@ -1,7 +1,7 @@
  const express = require("express"); 
 const path = require('path');
 
-const { GetSingleStudent, GetSingleStudentByCode,GetStudents, GetStudentsByClass, RegisterStudent, StudentDelete,
+const { GetSingleStudent, GetSingleStudentByCode,GetStudents, GetStudentsPage, GetStudentsSummary, GetStudentsByClass, RegisterStudent, StudentDelete,
    StudentEnrollmentConfirmationUpdate, StudentUpdate, StudentUpdateClass, StudentUpdateEnrollment, uploadStudentPicture,
     tpath, GetSingleStudentByIdentityCard, GetEmails, GetStudentsByInstitute, GetSTDS,
     GetTransportPassengersByClass,
@@ -567,6 +567,8 @@ router.put('/eduallstudentclassupdate/put/:ID', VerifyToken, StudentClassUpdate)
 router.put('/eduallstudentbulkupdate/put', VerifyToken, StudentBulkUpdate); 
 router.put("/eduallstudentdropout/put/:ID", VerifyToken, StudentDropoutUpdate);
 router.get('/eduallstudentsapi/get', VerifyToken,   GetStudents);
+router.get('/eduallstudents/page/get/', VerifyToken, GetStudentsPage);
+router.get('/eduallstudents/summary/get/', VerifyToken, GetStudentsSummary);
 router.get('/eduallsinglestudentapi/get/:ID', VerifyToken,  GetSingleStudent);
 router.get('/eduallgetstudentsbyclass/:CLASS', VerifyToken,  GetStudentsByClass);
 router.get("/eduallgetstudentspassengersbyclass/:CLASS", VerifyToken,  GetTransportPassengersByClass)
