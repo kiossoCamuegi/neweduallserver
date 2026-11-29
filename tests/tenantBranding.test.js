@@ -47,6 +47,10 @@ test("detecta tipo real por magic bytes", () => {
 });
 
 test("assets só aceitam HTTPS ou caminho interno controlado", () => {
+  assert.equal(
+    safeAssetUrl("images/logos/escola.png"),
+    "/images/logos/escola.png"
+  );
   assert.equal(safeAssetUrl("/tenant-assets/a/logo.png"), "/tenant-assets/a/logo.png");
   assert.equal(safeAssetUrl("https://cdn.example/logo.png"), "https://cdn.example/logo.png");
   assert.equal(safeAssetUrl("javascript:alert(1)"), null);

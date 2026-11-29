@@ -36,16 +36,19 @@ const IMAGE_KINDS = new Set([
 function safeAssetUrl(value) {
   if (!value) return null;
   if (typeof value !== "string" || value.length > 2048) return null;
+  const normalized = /^(?:images|assets|videos|tenant-assets)\//i.test(value)
+    ? `/${value}`
+    : value;
   if (
-    value.startsWith("/")
-    && !value.startsWith("//")
-    && !value.includes("\\")
-    && /\.(png|jpe?g|gif|webp|svg)$/i.test(value)
+    normalized.startsWith("/")
+    && !normalized.startsWith("//")
+    && !normalized.includes("\\")
+    && /\.(png|jpe?g|gif|webp|svg)$/i.test(normalized)
   ) {
-    return value;
+    return normalized;
   }
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(normalized);
     return parsed.protocol === "https:" ? parsed.href : null;
   } catch {
     return null;
