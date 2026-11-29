@@ -462,7 +462,6 @@ const SQL_USERNAME = `
     AND  s.ed_system_account_deleted = 0
     AND  LOWER(s.ed_system_account_name) = ?
     AND   (? IS NULL OR s.ed_system_account_institute_code = ?)
-    AND   i.ed_tenant_status = 'active'
   ORDER BY i.ed_institute_name ASC
   LIMIT 2`;
  
@@ -1816,7 +1815,6 @@ const GetUserAccounAccess = async (req, res) => {
          INNER JOIN eduall_institutes i
            ON i.ed_institute_code = sa.ed_system_account_institute_code
           AND i.ed_institute_deleted = 0
-          AND i.ed_institute_status = 1
         WHERE sa.ed_system_account_userid = ?
           AND sa.ed_system_account_institute_code = ?
           AND sa.ed_system_account_app_type IS NULL

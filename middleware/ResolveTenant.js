@@ -203,7 +203,6 @@ async function resolveTenant(req) {
   const rowExists = Boolean(row);
   const inactive = rowExists && (
     row.tenantStatus !== "active"
-    || Number(row.instituteStatus) !== 1
     || Number(row.instituteDeleted) !== 0
     || (row.domainStatus && row.domainStatus !== "active")
   );

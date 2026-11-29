@@ -1,8 +1,13 @@
 "use strict";
 
 const { DATABASE } = require("../config/Database");
+const {
+  isTenantFoundationMissingError,
+  warnTenantFoundationFallback,
+} = require("./tenantSchema");
 
-const TENANT_ACCESS_SQL = `
+function tenantAccessSql(includeTenantStatus) {
+  return `
   SELECT
     ua.ed_user_account_id AS userId,
     i.ed_institute_code AS instituteCode,
@@ -11,8 +16,7 @@ const TENANT_ACCESS_SQL = `
   INNER JOIN eduall_institutes i
     ON i.ed_institute_code = ?
    AND i.ed_institute_deleted = 0
-   AND i.ed_institute_status = 1
-   AND i.ed_tenant_status = 'active'
+   ${includeTenantStatus ? "AND i.ed_tenant_status = 'active'" : ""}
   INNER JOIN eduall_institutes_licences l
     ON l.ed_institute_licence_instituteCode = i.ed_institute_code
    AND l.ed_institute_licence_startDate <= NOW()
@@ -38,46 +42,22 @@ const TENANT_ACCESS_SQL = `
     )
   LIMIT 1
 `;
-
-async function getUserTenantAccess(userId, instituteCode) {
-  const numericUserId = Number(userId);
-  const normalizedInstituteCode = String(instituteCode || "").trim();
-
-  if (!numericUserId || !normalizedInstituteCode) return null;
-
-  const [rows] = await DATABASE.query(TENANT_ACCESS_SQL, [
-    normalizedInstituteCode,
-    numericUserId,
-  ]);
-
-  return rows?.[0] || null;
 }
 
-async function requireUserTenantAccess(userId, instituteCode) {
-  const access = await getUserTenantAccess(userId, instituteCode);
-  if (!access) {
-    const error = new Error("O utilizador não tem acesso ativo a esta escola.");
-    error.status = 403;
-    error.code = "TENANT_ACCESS_DENIED";
-    throw error;
-  }
-  return access;
-}
+const TENANT_ACCESS_SQL = tenantAccessSql(true);
+const LEGACY_TENANT_ACCESS_SQL = tenantAccessSql(false);
 
-async function listUserTenantAccesses(userId) {
-  const numericUserId = Number(userId);
-  if (!numericUserId) return [];
-  const [rows] = await DATABASE.query(
-    `SELECT DISTINCT
+function listTenantAccessSql(includeTenantStatus) {
+  return `
+    SELECT DISTINCT
             i.ed_institute_code AS instituteCode,
-            i.ed_tenant_slug AS slug,
+            ${includeTenantStatus ? "i.ed_tenant_slug AS slug," : "NULL AS slug,"}
             i.ed_institute_name AS displayName,
             i.ed_institute_type AS instituteType
        FROM eduall_user_accounts ua
        INNER JOIN eduall_institutes i
          ON i.ed_institute_deleted = 0
-        AND i.ed_institute_status = 1
-        AND i.ed_tenant_status = 'active'
+        ${includeTenantStatus ? "AND i.ed_tenant_status = 'active'" : ""}
        INNER JOIN eduall_institutes_licences l
          ON l.ed_institute_licence_instituteCode = i.ed_institute_code
         AND l.ed_institute_licence_startDate <= NOW()
@@ -101,7 +81,55 @@ async function listUserTenantAccesses(userId) {
               AND sa.ed_system_account_deleted = 0
           )
         )
-      ORDER BY i.ed_institute_name ASC`,
+      ORDER BY i.ed_institute_name ASC`;
+}
+
+const LIST_TENANT_ACCESS_SQL = listTenantAccessSql(true);
+const LEGACY_LIST_TENANT_ACCESS_SQL = listTenantAccessSql(false);
+
+async function queryWithLegacyFallback(sql, legacySql, params) {
+  try {
+    const [rows] = await DATABASE.query(sql, params);
+    return rows;
+  } catch (error) {
+    if (!isTenantFoundationMissingError(error)) throw error;
+    warnTenantFoundationFallback();
+    const [rows] = await DATABASE.query(legacySql, params);
+    return rows;
+  }
+}
+
+async function getUserTenantAccess(userId, instituteCode) {
+  const numericUserId = Number(userId);
+  const normalizedInstituteCode = String(instituteCode || "").trim();
+
+  if (!numericUserId || !normalizedInstituteCode) return null;
+
+  const rows = await queryWithLegacyFallback(TENANT_ACCESS_SQL, LEGACY_TENANT_ACCESS_SQL, [
+    normalizedInstituteCode,
+    numericUserId,
+  ]);
+
+  return rows?.[0] || null;
+}
+
+async function requireUserTenantAccess(userId, instituteCode) {
+  const access = await getUserTenantAccess(userId, instituteCode);
+  if (!access) {
+    const error = new Error("O utilizador não tem acesso ativo a esta escola.");
+    error.status = 403;
+    error.code = "TENANT_ACCESS_DENIED";
+    throw error;
+  }
+  return access;
+}
+
+async function listUserTenantAccesses(userId) {
+  const numericUserId = Number(userId);
+  if (!numericUserId) return [];
+  const rows = await queryWithLegacyFallback(
+    LIST_TENANT_ACCESS_SQL,
+    LEGACY_LIST_TENANT_ACCESS_SQL,
     [numericUserId]
   );
   return rows;
