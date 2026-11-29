@@ -61,4 +61,6 @@ test("reposição usa o request original e responde mesmo sem socket", () => {
   assert.match(source, /const previousBody = req\.body/);
   assert.match(source, /req\.body = \{ \.\.\.platformBranding \}/);
   assert.match(source, /const io = req\.app\?\.get\?\.\("io"\) \|\| res\.app\?\.get\?\.\("io"\)/);
+  assert.match(source, /void RegisterAuditAction/);
+  assert.doesNotMatch(source, /await RegisterAuditAction/);
 });

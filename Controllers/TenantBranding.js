@@ -241,13 +241,15 @@ async function updateBranding(req, res) {
     await connection.commit();
     clearTenantBrandingCache(req.tenant.instituteCode);
 
-    await RegisterAuditAction({
+    void RegisterAuditAction({
       session: req.session,
       res,
       req,
       action: 2,
       form: "Branding",
       description: `Atualizou o branding para a versão ${version}`,
+    }).catch((error) => {
+      console.warn("[tenant-branding] auditoria assíncrona falhou:", error.message);
     });
     const io = req.app?.get?.("io") || res.app?.get?.("io");
     io?.to(`inst:${req.tenant.instituteCode}`).emit(
