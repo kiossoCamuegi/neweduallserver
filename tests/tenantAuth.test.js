@@ -51,7 +51,7 @@ test("login social e refresh vinculam o token ao tenant", () => {
 
 test("rotas admin exigem subdomínio e o portal usa a sessão do utilizador", () => {
   const source = read("middleware/VerifyToken.js");
-  assert.match(source, /req\.isAdminRequest && !req\.tenant/);
+  assert.match(source, /req\.isAdminRequest && !hasHostTenant/);
   assert.match(source, /ADMIN_SUBDOMAIN_REQUIRED/);
   assert.match(source, /req\.tenantContext = await requireUserTenantAccess/);
   assert.doesNotMatch(read("app.js"), /app\.use\(AdminTenantRedirect\)/);
