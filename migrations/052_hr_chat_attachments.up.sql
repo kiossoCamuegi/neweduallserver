@@ -25,4 +25,4 @@ CREATE TABLE IF NOT EXISTS eduall_hr_chat_attachments (
     ed_hr_chat_attachment_message_id,
     ed_hr_chat_attachment_status
   )
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

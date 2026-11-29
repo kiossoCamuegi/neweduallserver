@@ -5,7 +5,10 @@ const path = require("node:path");
 const mysql = require("mysql2/promise");
 const mysqldump = require("mysqldump");
 const platformBranding = require("../config/platformBranding");
-const { normalizeTenantSlug } = require("../middleware/tenantResolverUtils");
+const {
+  normalizeHost,
+  normalizeTenantSlug,
+} = require("../middleware/tenantResolverUtils");
 
 const envFile = process.env.TENANT_ENV_FILE
   ? path.resolve(process.cwd(), process.env.TENANT_ENV_FILE)
@@ -17,6 +20,7 @@ const backupDir = path.join(serverRoot, "backups");
 const flags = new Set(process.argv.slice(2));
 const apply = flags.has("--apply");
 const rollback = flags.has("--rollback");
+const allowProduction = flags.has("--allow-production");
 const dryRun = !apply && !rollback;
 
 function connectionOptions() {
@@ -46,9 +50,47 @@ function assertConfiguration() {
   if (process.env.NODE_ENV === "production") {
     throw new Error("O runner recusa NODE_ENV=production.");
   }
-  if (/(^|[.-])(prod|production|cpanel|live)([.-]|$)/i.test(process.env.DB_HOST || "")) {
-    throw new Error(`Host recusado por parecer produção: ${process.env.DB_HOST}`);
+
+  const looksLikeProduction =
+    /(^|[.-])(prod|production|cpanel|live)([.-]|$)/i.test(process.env.DB_HOST || "");
+  if (looksLikeProduction) {
+    if (!allowProduction) {
+      throw new Error(
+        `Host recusado por parecer produção: ${process.env.DB_HOST}. `
+        + "Use apenas o comando de produção com --allow-production."
+      );
+    }
+    const expectedTarget = `${process.env.DB_HOST}/${process.env.DB_NAME}`;
+    if (process.env.ALLOW_TENANT_MIGRATE_HOST_TARGET !== expectedTarget) {
+      throw new Error(
+        "Confirmação de produção em falta: ALLOW_TENANT_MIGRATE_HOST_TARGET "
+        + `deve ser exatamente "${expectedTarget}".`
+      );
+    }
+    if (apply || rollback) assertRecentFullBackup();
   }
+}
+
+function assertRecentFullBackup() {
+  const configuredPath = String(process.env.TENANT_MIGRATION_BACKUP || "").trim();
+  if (!configuredPath) {
+    throw new Error(
+      "Backup em falta: defina TENANT_MIGRATION_BACKUP com o dump completo da base."
+    );
+  }
+  const backupPath = path.resolve(process.cwd(), configuredPath);
+  if (!fs.existsSync(backupPath) || !fs.statSync(backupPath).isFile()) {
+    throw new Error(`Backup não encontrado: ${backupPath}`);
+  }
+  const stat = fs.statSync(backupPath);
+  if (stat.size < 1024 * 1024) {
+    throw new Error(`Backup demasiado pequeno para ser completo: ${stat.size} bytes.`);
+  }
+  const maxAgeMs = 24 * 60 * 60 * 1000;
+  if (Date.now() - stat.mtimeMs > maxAgeMs) {
+    throw new Error("O backup tem mais de 24 horas. Crie um backup novo.");
+  }
+  console.log(`[tenant:migrate] full backup=${backupPath} bytes=${stat.size}`);
 }
 
 async function tableColumns(connection, table) {
@@ -107,6 +149,46 @@ async function archiveTable(connection, table, suffix) {
   return true;
 }
 
+async function alignTenantTableCollations(connection) {
+  for (const table of [
+    "eduall_institute_domains",
+    "eduall_institute_branding",
+    "eduall_hr_chat_attachments",
+  ]) {
+    await connection.query(
+      `ALTER TABLE \`${table}\`
+         CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci`
+    );
+  }
+}
+
+async function backfillPrimaryDomains(connection) {
+  const baseDomain = normalizeHost(process.env.TENANT_PRIMARY_DOMAIN);
+  if (!baseDomain) return 0;
+
+  const [institutes] = await connection.query(
+    `SELECT ed_institute_code, ed_tenant_slug
+       FROM eduall_institutes
+      WHERE ed_institute_deleted = 0
+        AND ed_tenant_slug IS NOT NULL
+        AND ed_tenant_status = 'active'`
+  );
+  for (const institute of institutes) {
+    const host = `${institute.ed_tenant_slug}.${baseDomain}`;
+    await connection.query(
+      `INSERT INTO eduall_institute_domains
+        (institute_code, host, is_primary, status, verified_at)
+       VALUES (?, ?, 1, 'active', NULL)
+       ON DUPLICATE KEY UPDATE
+         institute_code = VALUES(institute_code),
+         is_primary = VALUES(is_primary),
+         status = VALUES(status)`,
+      [institute.ed_institute_code, host]
+    );
+  }
+  return institutes.length;
+}
+
 async function createBackup(connection) {
   fs.mkdirSync(backupDir, { recursive: true });
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -158,6 +240,34 @@ function reservedSlug(slug) {
 }
 
 async function migrate(connection) {
+  const [codeColumn] = await connection.query(
+    `SELECT CHARACTER_MAXIMUM_LENGTH
+       FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_SCHEMA = ?
+        AND TABLE_NAME = 'eduall_institutes'
+        AND COLUMN_NAME = 'ed_institute_code'
+      LIMIT 1`,
+    [process.env.DB_NAME]
+  );
+  if (Number(codeColumn[0]?.CHARACTER_MAXIMUM_LENGTH) > 255) {
+    const [[lengths]] = await connection.query(
+      `SELECT MAX(CHAR_LENGTH(ed_institute_code)) AS maxCode
+         FROM eduall_institutes`
+    );
+    if (Number(lengths?.maxCode) > 255) {
+      throw new Error(
+        "ed_institute_code contém valores com mais de 255 caracteres; "
+        + "a normalização automática foi cancelada."
+      );
+    }
+    await connection.query(
+      `ALTER TABLE eduall_institutes
+         MODIFY COLUMN ed_institute_code VARCHAR(255)
+         CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL`
+    );
+    console.log("[tenant:migrate] ed_institute_code reduzido de 2000 para 255 caracteres");
+  }
+
   const columns = await tableColumns(connection, "eduall_institutes");
   if (!columns.has("ed_tenant_slug")) {
     await connection.query("ALTER TABLE eduall_institutes ADD COLUMN ed_tenant_slug VARCHAR(100) NULL AFTER ed_institute_code");
@@ -174,6 +284,8 @@ async function migrate(connection) {
   await executeSqlFile(connection, "053_hr_chat_attachment_scan.up.sql");
   await executeSqlFile(connection, "054_hr_chat_client_message_id.up.sql");
   await executeSqlFile(connection, "055_security_events.up.sql");
+  await alignTenantTableCollations(connection);
+  const primaryDomains = await backfillPrimaryDomains(connection);
 
   const [institutes] = await connection.query(
     `SELECT ed_institute_id, ed_institute_code, ed_institute_name,
@@ -224,6 +336,12 @@ async function migrate(connection) {
 
   if (!(await indexExists(connection, "eduall_institutes", "uq_institute_tenant_slug"))) {
     await connection.query("ALTER TABLE eduall_institutes ADD UNIQUE KEY uq_institute_tenant_slug (ed_tenant_slug)");
+  }
+  if (primaryDomains) {
+    console.log(
+      `[tenant:migrate] ${primaryDomains} domínios mapeados para `
+      + process.env.TENANT_PRIMARY_DOMAIN
+    );
   }
 }
 

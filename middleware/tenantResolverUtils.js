@@ -70,7 +70,9 @@ function configuredBaseDomains(env = process.env) {
     .map(normalizeHost)
     .filter(Boolean);
   if (configured.length) return [...new Set(configured)];
-  return env.NODE_ENV === "production" ? ["edu.io"] : ["localhost", "edu.io"];
+  return env.NODE_ENV === "production"
+    ? ["edu.io", "eduall.site"]
+    : ["localhost", "edu.io", "eduall.site"];
 }
 
 function hostToTenantSlug(host, env = process.env) {

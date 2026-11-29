@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS eduall_institute_domains (
   PRIMARY KEY (id),
   UNIQUE KEY uq_institute_domain_host (host),
   KEY idx_institute_domain_tenant (institute_code, status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS eduall_institute_branding (
   institute_code VARCHAR(200) NOT NULL,
@@ -35,4 +35,4 @@ CREATE TABLE IF NOT EXISTS eduall_institute_branding (
   updated_by BIGINT UNSIGNED NULL,
   PRIMARY KEY (institute_code),
   KEY idx_institute_branding_version (version)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
