@@ -839,10 +839,13 @@ const Login = async (req, res) => {
     );
 
     const u = rows?.[0];
-    if (!instituteCode && rows?.length !== 1) {
+    const distinctAccountIds = new Set(
+      (rows || []).map((row) => Number(row.ed_user_account_id))
+    );
+    if (!instituteCode && distinctAccountIds.size !== 1) {
       await bcrypt.compare(String(password), DUMMY_PASSWORD_HASH);
       return invalidCredentials(
-        rows?.length > 1 ? "ambiguous_username" : "unknown_username"
+        rows?.length > 0 ? "ambiguous_username" : "unknown_username"
       );
     }
     const passwordMatch = await bcrypt.compare(

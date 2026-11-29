@@ -51,6 +51,8 @@ const dbOptions = {
 };
 
 const password = process.env.TENANT_SEED_PASSWORD || "EduallDemo123!";
+const demoUsername = String(process.env.TENANT_DEMO_USERNAME || "").trim();
+const demoPassword = process.env.TENANT_DEMO_PASSWORD || password;
 const baseDomain = process.env.TENANT_BASE_DOMAIN || "edu.io";
 
 async function upsertInstitute(connection, tenant) {
@@ -141,13 +143,23 @@ async function upsertDomains(connection, tenant, institute) {
 }
 
 async function upsertUserAccount(connection, email, name, code) {
+  const hash = await bcrypt.hash(demoPassword, 12);
   const [existing] = await connection.query(
     "SELECT ed_user_account_id FROM eduall_user_accounts WHERE ed_user_account_email = ? LIMIT 1",
     [email]
   );
-  if (existing[0]) return existing[0].ed_user_account_id;
+  if (existing[0]) {
+    await connection.query(
+      `UPDATE eduall_user_accounts
+          SET ed_user_account_password = ?,
+              ed_user_account_status = 1,
+              ed_user_account_deleted = 0
+        WHERE ed_user_account_id = ?`,
+      [hash, existing[0].ed_user_account_id]
+    );
+    return existing[0].ed_user_account_id;
+  }
 
-  const hash = await bcrypt.hash(password, 12);
   const [result] = await connection.query(
     `INSERT INTO eduall_user_accounts
       (ed_user_account_code, ed_user_account_name, ed_user_account_email,
@@ -272,6 +284,130 @@ async function upsertAdmin(connection, tenant, institute) {
   }
 }
 
+async function upsertDemoLogin(connection, tenant, institute) {
+  if (!demoUsername) return;
+  if (!/^[a-zA-Z0-9._-]{3,100}$/.test(demoUsername)) {
+    throw new Error("TENANT_DEMO_USERNAME contém caracteres inválidos.");
+  }
+
+  const demoHash = await bcrypt.hash(demoPassword, 12);
+  const demoEmail = `${demoUsername}@demo.local`;
+  const [accounts] = await connection.query(
+    `SELECT ed_user_account_id
+       FROM eduall_user_accounts
+      WHERE ed_user_account_email = ?
+      LIMIT 1`,
+    [demoEmail]
+  );
+  let userId = accounts[0]?.ed_user_account_id;
+  if (userId) {
+    await connection.query(
+      `UPDATE eduall_user_accounts
+          SET ed_user_account_password = ?,
+              ed_user_account_status = 1,
+              ed_user_account_deleted = 0
+        WHERE ed_user_account_id = ?`,
+      [demoHash, userId]
+    );
+  } else {
+    const [account] = await connection.query(
+      `INSERT INTO eduall_user_accounts
+        (ed_user_account_code, ed_user_account_name, ed_user_account_email,
+         ed_user_account_password, ed_user_account_status,
+         ed_user_account_country, ed_user_account_deleted)
+       VALUES (?, ?, ?, ?, 1, 'ao', 0)`,
+      [`DEMO-${demoUsername}`, `Demo ${demoUsername}`, demoEmail, demoHash]
+    );
+    userId = account.insertId;
+  }
+
+  const employeeId = await upsertEmployee(
+    connection,
+    { ...tenant, ...institute },
+    "demo-admin",
+    demoEmail
+  );
+  await upsertMembership(connection, institute, employeeId, userId);
+
+  const [systemAccounts] = await connection.query(
+    `SELECT ed_system_account_id
+       FROM eduall_system_accounts
+      WHERE ed_system_account_name = ?
+        AND ed_system_account_institute_code = ?
+      LIMIT 1`,
+    [demoUsername, institute.code]
+  );
+  let accountId = systemAccounts[0]?.ed_system_account_id;
+  if (!accountId) {
+    const [account] = await connection.query(
+      `INSERT INTO eduall_system_accounts
+        (ed_system_account_name, ed_system_account_employee,
+         ed_system_account_userid, ed_system_account_status,
+         ed_system_account_institute_code)
+       VALUES (?, ?, ?, 0, ?)`,
+      [demoUsername, employeeId, userId, institute.code]
+    );
+    accountId = account.insertId;
+  } else {
+    await connection.query(
+      `UPDATE eduall_system_accounts
+          SET ed_system_account_userid = ?,
+              ed_system_account_employee = ?,
+              ed_system_account_deleted = 0
+        WHERE ed_system_account_id = ?`,
+      [userId, employeeId, accountId]
+    );
+  }
+
+  const [access] = await connection.query(
+    "SELECT ed_user_access_id FROM eduall_user_access WHERE ed_user_access_usercode = ? LIMIT 1",
+    [accountId]
+  );
+  if (!access[0]) {
+    await connection.query(
+      `INSERT INTO eduall_user_access
+        (ed_user_access_usercode, ed_user_access_pedagogicalarea,
+         ed_user_access_myinstitute, ed_user_access_portal,
+         ed_user_access_secretary, ed_user_access_configuration,
+         ed_user_access_finances, ed_user_access_administration,
+         ed_user_access_library, ed_user_access_transportation,
+         ed_user_access_system, ed_user_access_institute_code)
+       VALUES (?, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ?)`,
+      [accountId, institute.code]
+    );
+  }
+
+  const [hrAccounts] = await connection.query(
+    `SELECT ed_system_account_id
+       FROM eduall_system_accounts
+      WHERE ed_system_account_name = ?
+        AND ed_system_account_institute_code = ?
+        AND ed_system_account_app_type = 'hr'
+        AND ed_system_account_deleted = 0
+      LIMIT 1`,
+    [`${demoUsername}-hr`, institute.code]
+  );
+  if (!hrAccounts[0]) {
+    await connection.query(
+      `INSERT INTO eduall_system_accounts
+        (ed_system_account_name, ed_system_account_employee,
+         ed_system_account_userid, ed_system_account_status,
+         ed_system_account_institute_code, ed_system_account_app_type)
+       VALUES (?, ?, ?, 0, ?, 'hr')`,
+      [`${demoUsername}-hr`, employeeId, userId, institute.code]
+    );
+  } else {
+    await connection.query(
+      `UPDATE eduall_system_accounts
+          SET ed_system_account_employee = ?,
+              ed_system_account_userid = ?,
+              ed_system_account_deleted = 0
+        WHERE ed_system_account_id = ?`,
+      [employeeId, userId, hrAccounts[0].ed_system_account_id]
+    );
+  }
+}
+
 async function upsertPortalUser(connection, tenant, institute, role) {
   const email = `${role}@${tenant.slug}.test`;
   const userId = await upsertUserAccount(
@@ -297,6 +433,7 @@ async function main() {
       await upsertBranding(connection, normalized, institute);
       await upsertDomains(connection, normalized, institute);
       await upsertAdmin(connection, normalized, institute);
+      await upsertDemoLogin(connection, normalized, institute);
       await upsertPortalUser(connection, normalized, institute, "teacher");
       await upsertPortalUser(connection, normalized, institute, "student");
     }

@@ -17,6 +17,9 @@ require("dotenv").config({
 const port = Number(process.env.TEST_API_PORT || 7502);
 const hostA = "escola-a.localhost:3000";
 const hostB = "escola-b.localhost:3000";
+const adminA = process.env.E2E_ADMIN_A || "escola-a-admin";
+const adminB = process.env.E2E_ADMIN_B || "escola-b-admin";
+const password = process.env.E2E_PASSWORD || process.env.TENANT_SEED_PASSWORD;
 
 function request({ host, path: requestPath, method = "GET", body, cookie }) {
   return new Promise((resolve, reject) => {
@@ -68,7 +71,7 @@ async function login(host, username) {
     method: "POST",
     body: {
       ed_user_account_email: username,
-      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      ed_user_account_password: password,
     },
   });
   assert.equal(response.status, 200, response.text);
@@ -85,7 +88,7 @@ async function loginEmail(host, email) {
     method: "POST",
     body: {
       ed_user_account_email: email,
-      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      ed_user_account_password: password,
     },
   });
   assert.equal(response.status, 200, response.text);
@@ -148,7 +151,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       method: "POST",
       body: {
         ed_user_account_email: loginRateUsername,
-        ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+        ed_user_account_password: password,
       },
     });
     if (response.status === 429) {
@@ -164,7 +167,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     method: "POST",
     body: {
       ed_user_account_email: "utilizador-que-nao-existe",
-      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      ed_user_account_password: password,
     },
   });
   const wrongPassword = await request({
@@ -172,7 +175,7 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     path: "/login",
     method: "POST",
     body: {
-      ed_user_account_email: "escola-a-admin",
+      ed_user_account_email: adminA,
       ed_user_account_password: "credencial-incorreta",
     },
   });
@@ -187,8 +190,8 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     method: "POST",
     body: {
       instituteCode: "DEV-ESCOLA-B",
-      ed_user_account_email: "escola-a-admin",
-      ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+      ed_user_account_email: adminA,
+      ed_user_account_password: password,
     },
   });
   assert.equal(ignoredBodyTenant.status, 200, ignoredBodyTenant.text);
@@ -210,12 +213,12 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
   );
   assert.notEqual(contextA.json.branding.primaryColor, contextB.json.branding.primaryColor);
 
-  const cookieA = await login(hostA, "escola-a-admin");
-  const cookieB = await login(hostB, "escola-b-admin");
-  const rootCookie = await login("localhost:3000", "escola-a-admin");
+  const cookieA = await login(hostA, adminA);
+  const cookieB = await login(hostB, adminB);
+  const rootCookie = await login("localhost:3000", adminA);
   const unknownHostCookie = await login(
     "escola-inexistente.localhost:3000",
-    "escola-a-admin"
+    adminA
   );
   assert.ok(rootCookie);
   assert.ok(unknownHostCookie);
@@ -507,8 +510,8 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       path: "/login",
       method: "POST",
       body: {
-        ed_user_account_email: "escola-b-admin",
-        ed_user_account_password: process.env.TENANT_SEED_PASSWORD,
+        ed_user_account_email: adminB,
+        ed_user_account_password: password,
       },
     });
     assert.equal(inactiveLogin.status, 403);

@@ -54,5 +54,7 @@ test("seed de desenvolvimento exige opt-in e cria dois tenants distintos", () =>
   assert.match(seed, /slug: "escola-b"/);
   assert.match(seed, /BEGIN|beginTransaction/);
   assert.match(seed, /rollback/);
+  assert.match(seed, /TENANT_DEMO_USERNAME/);
+  assert.match(seed, /TENANT_DEMO_PASSWORD/);
 });
 
