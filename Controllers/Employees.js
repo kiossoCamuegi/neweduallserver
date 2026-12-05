@@ -146,6 +146,85 @@ const Getemployees = async (req, res) => {
   }
 };
 
+const GetEmployeesPage = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const offset = (page - 1) * limit;
+    const search = String(req.query.search || "").trim().slice(0, 120);
+    const conditions = [
+      "e.ed_employee_deleted = 0",
+      "e.ed_employee_institute_code = ?",
+    ];
+    const params = [instituteCode];
+    if (search) {
+      conditions.push(`(
+        e.ed_employee_name LIKE ?
+        OR e.ed_employee_code LIKE ?
+        OR e.ed_employee_email LIKE ?
+      )`);
+      params.push(...Array.from({ length: 3 }, () => `%${search}%`));
+    }
+    const from = `
+      FROM eduall_employees e
+      LEFT JOIN eduall_job_titles j
+        ON j.ed_job_title_id = e.ed_employee_charge
+      LEFT JOIN eduall_user_accounts u
+        ON u.ed_user_account_email = e.ed_employee_email
+       AND u.ed_user_account_deleted = 0
+      WHERE ${conditions.join(" AND ")}
+    `;
+    const sortMap = {
+      name: "e.ed_employee_name",
+      code: "e.ed_employee_code",
+      email: "e.ed_employee_email",
+      job: "j.ed_job_title",
+    };
+    const sortColumn = sortMap[String(req.query.sort || "name")] || sortMap.name;
+    const order = String(req.query.order || "asc").toLowerCase() === "desc" ? "DESC" : "ASC";
+    const [countRows, rows] = await Promise.all([
+      ExecuteQuery(
+        res,
+        `SELECT COUNT(DISTINCT e.ed_employee_id) AS total ${from}`,
+        params,
+        true,
+        { db: "eduall_employees", type: "select", data: req }
+      ),
+      ExecuteQuery(
+        res,
+        `SELECT
+           e.*,
+           COALESCE(j.ed_job_title, 'Não atribuído') AS job_title,
+           u.ed_user_account_email,
+           CASE WHEN u.ed_user_account_id IS NULL THEN 0 ELSE 1 END AS has_active_account
+         ${from}
+         ORDER BY ${sortColumn} ${order}, e.ed_employee_id ASC
+         LIMIT ${limit} OFFSET ${offset}`,
+        params,
+        true,
+        { db: "eduall_employees", type: "select", data: req }
+      ),
+    ]);
+    const total = Number(countRows?.[0]?.total || 0);
+    return res.status(200).json({
+      data: rows || [],
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Falha ao listar funcionários.",
+      error: error.message,
+    });
+  }
+};
+
 /**
  * GET SINGLE — Obter funcionário individual com dados de cargo
  */
@@ -717,6 +796,7 @@ const uploadEmployeePicture = multer({
 
 module.exports = {
   Getemployees,
+  GetEmployeesPage,
   GetSingleEmployee,
   GetEmployeeByJobTitle,
   RegisterEmployee,

@@ -27,6 +27,15 @@ const { setLastAdminTenant } = require("../auth/adminTenantCookie");
 const { findInstituteByCode, resolveLoginTenant } = require("../auth/loginTenant");
 const { issueTenantHandoff } = require("../auth/sessionHandoff");
 const { auditSecurityEvent } = require("../services/securityAudit");
+const {
+  ensureUserLanguageColumn,
+  resolvePreferredLanguage,
+} = require("../auth/userLanguage");
+const {
+  authMessage,
+  normalizeLanguage,
+  requestLanguage,
+} = require("../i18n/authMessages");
 
 require("dotenv").config();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -247,11 +256,12 @@ const createSessionAndRespond = async (user, req, res, msg) => {
   }
   if (!tenant) {
     return res.status(401).json({
-      msg: "Credenciais inválidas.",
+      msg: authMessage(req, "invalidCredentials"),
       errorCode: "INVALID_CREDENTIALS",
     });
   }
 
+  const preferredLanguage = await resolvePreferredLanguage({ req, res, user });
   const payload = {
     cr_usercode:      user.ed_user_account_id,
     cr_user_largecode: user.ed_user_account_code,
@@ -261,15 +271,16 @@ const createSessionAndRespond = async (user, req, res, msg) => {
     tenantId:         tenant.instituteCode,
     cr_institutecode: tenant.instituteCode,
     cr_institutetype: Number(tenant.instituteType) || 0,
+    preferredLanguage,
   };
 
   const { accessToken, refreshToken } = issueTokens(payload);
   if (!refreshToken)
-    return res.status(500).json({ msg: "Erro ao gerar refresh token!", errorCode: "TOKEN_GENERATION_ERROR" });
+    return res.status(500).json({ msg: authMessage(req, "tokenError"), errorCode: "TOKEN_GENERATION_ERROR" });
 
   const persisted = await persistRefreshToken(payload.cr_usercode, refreshToken);
   if (!persisted)
-    return res.status(400).json({ msg: "Erro ao actualizar o token.", errorCode: "TOKEN_UPDATE_ERROR" });
+    return res.status(400).json({ msg: authMessage(req, "tokenError"), errorCode: "TOKEN_UPDATE_ERROR" });
 
   await logLogin(payload.cr_usercode, "google");
 
@@ -290,6 +301,7 @@ const createSessionAndRespond = async (user, req, res, msg) => {
   return res.status(200).json({
     msg,
     accessToken,
+    preferredLanguage,
     tenantHandoffToken: (tenant.slug || req.tenant?.slug) ? issueTenantHandoff({
       payload,
       refreshToken,
@@ -345,12 +357,13 @@ const SendVerificationCode = async (
   customHtml   = null,
   subject      = null,
   codeOverride = null,
-  rollbackOnFail = false
+  rollbackOnFail = false,
+  successKey = "accountCreated"
 ) => {
   try {
     // Valida o email antes de qualquer operacao — O(1)
     if (!isValidEmail(ed_user_email)) {
-      return res.status(400).json({ msg: "Email do destinatario invalido!" });
+      return res.status(400).json({ msg: authMessage(req, "invalidRecipientEmail") });
     }
 
     const Code = codeOverride || generateCode(VERIFICATION_CODE_LENGTH);
@@ -379,20 +392,20 @@ const SendVerificationCode = async (
 
     // Constroi o HTML do email
     const html = customHtml || EmailTemplate(
-      `Active a sua conta Eduall clicando no botao abaixo.`,
+      authMessage(req, "verificationEmailBody"),
       `${process.env.APP_CLIENT_URL}/eduall_user_account_verification/${id},${Code}`,
-      `Clique Aqui`,
-      `Confirmacao de registo de conta`
+      authMessage(req, "verificationEmailAction"),
+      authMessage(req, "verificationEmailTitle")
     );
 
     // Envia para o email correcto — CORRECAO principal
     await sendMail({
       to:      ed_user_email,   // nunca cai para fallback
-      subject: subject || "Eduall - Confirmar registo de conta",
+      subject: subject || authMessage(req, "verificationEmailSubject"),
       html,
     });
 
-    return res.status(200).json({ msg: "Conta criada com sucesso!" });
+    return res.status(200).json({ msg: authMessage(req, successKey) });
 
   } catch (error) {
     console.error("[SendVerificationCode]", error.message || error);
@@ -413,7 +426,7 @@ const SendVerificationCode = async (
     }
 
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao enviar email de verificacao!" });
+      return res.status(500).json({ msg: authMessage(req, "verificationEmailFailed") });
   }
 };
 
@@ -434,7 +447,7 @@ const resolveVerificationToken = async (userId, code, res, req) => {
 
   const rec = rows?.[0];
   if (!rec) {
-    res.status(400).json({ msg: "Codigo de verificacao invalido ou inexistente!" });
+    res.status(400).json({ msg: authMessage(req, "verificationCodeMissing") });
     return null;
   }
 
@@ -447,14 +460,14 @@ const resolveVerificationToken = async (userId, code, res, req) => {
       false,
       { db: "eduall_accounts_verification", type: "delete", data: req }
     );
-    res.status(400).json({ msg: "Codigo expirou, solicite outro!" });
+    res.status(400).json({ msg: authMessage(req, "verificationCodeExpired") });
     return null;
   }
 
   // Compara hash — O(2^cost)
   const ok = bcrypt.compareSync(code, rec.ed_account_verification_code);
   if (!ok) {
-    res.status(400).json({ msg: "Codigo de verificacao errado!" });
+    res.status(400).json({ msg: authMessage(req, "verificationCodeIncorrect") });
     return null;
   }
 
@@ -696,12 +709,14 @@ const buildDashboardMenus = (accessRow) => {
 
 const Login = async (req, res) => {
   try {
+    await ensureUserLanguageColumn(res, req);
     const identifier = (req.body?.ed_user_account_email ?? req.body?.identifier ?? "").trim();
     const password   =  req.body?.ed_user_account_password ?? req.body?.password;
+    let preferredLanguage = requestLanguage(req);
 
     if (!identifier || !password) {
       return res.status(400).json({
-        msg: "Preencha corretamente os campos.",
+        msg: authMessage(req, "fieldsMissing"),
         errorCode: "FIELDS_MISSING"
       });
     }
@@ -718,7 +733,7 @@ const Login = async (req, res) => {
         success: false,
         error: { code: "SCHOOL_NOT_FOUND", params: {} },
         errorCode: "SCHOOL_NOT_FOUND",
-        msg: "A instituição indicada não existe.",
+        msg: authMessage(req, "schoolNotFound"),
       });
     }
 
@@ -736,7 +751,7 @@ const Login = async (req, res) => {
         success: false,
         error: { code: "INVALID_CREDENTIALS", params: {} },
         errorCode: "INVALID_CREDENTIALS",
-        msg: "Credenciais inválidas.",
+        msg: authMessage(req, "invalidCredentials"),
       });
     };
 
@@ -753,7 +768,7 @@ const Login = async (req, res) => {
         success: false,
         error: { code: "SCHOOL_UNAVAILABLE", params: {} },
         errorCode: "SCHOOL_UNAVAILABLE",
-        msg: "Escola indisponível, contacte a administração.",
+        msg: authMessage(req, "schoolUnavailable"),
       });
     }
 
@@ -784,6 +799,7 @@ const Login = async (req, res) => {
       if (!user || !user.ed_user_account_password || !passwordMatch) {
         return invalidCredentials();
       }
+      preferredLanguage = await resolvePreferredLanguage({ req, res, user });
 
       let tenant = null;
       try {
@@ -816,12 +832,13 @@ const Login = async (req, res) => {
         tenantId:          instituteCode,
         cr_institutecode:  instituteCode,
         cr_institutetype:  Number(tenant.instituteType || selectedTenant.instituteType) || 0,
+        preferredLanguage,
       };
 
       const { accessToken, refreshToken } = issueTokens(payload);
       if (!refreshToken) {
         return res.status(500).json({
-          msg: "Erro ao gerar refresh token!",
+          msg: authMessage(req, "tokenError"),
           errorCode: "TOKEN_GENERATION_ERROR"
         });
       }
@@ -829,7 +846,7 @@ const Login = async (req, res) => {
       const persisted = await persistRefreshToken(payload.cr_usercode, refreshToken);
       if (!persisted) {
         return res.status(400).json({
-          msg: "Erro ao actualizar o token.",
+          msg: authMessage(req, "tokenError"),
           errorCode: "TOKEN_UPDATE_ERROR"
         });
       }
@@ -866,6 +883,7 @@ const Login = async (req, res) => {
           tenantSlug: selectedTenant.slug,
         }) : null,
         redirectTo: null,
+        preferredLanguage,
         tenant: {
           instituteCode,
           slug: selectedTenant.slug || null,
@@ -906,6 +924,7 @@ const Login = async (req, res) => {
     if (!u || !u.ed_user_account_password || !passwordMatch) {
       return invalidCredentials();
     }
+    preferredLanguage = await resolvePreferredLanguage({ req, res, user: u });
 
     try {
       const accountInstituteCode = u.ed_system_account_institute_code;
@@ -974,7 +993,7 @@ const Login = async (req, res) => {
     );
     if (remainingDays <= 0) {
       return res.status(403).json({
-        msg: "Acesso bloqueado, renove a sua licenca!",
+        msg: authMessage(req, "licenseExpired"),
         errorCode: "LICENSE_EXPIRED"
       });
     }
@@ -1042,7 +1061,7 @@ const Login = async (req, res) => {
     // (Biblioteca/RH/Segurança) atribuída — como era o caso do Paulo.
     if (redirectTo === null) {
       return res.status(403).json({
-        msg: "A sua conta não possui acesso a nenhum módulo ou aplicativo. Contacte o administrador.",
+        msg: authMessage(req, "noAccess"),
         errorCode: "NO_ACCESS",
         fullcode,
         account,
@@ -1062,12 +1081,13 @@ const Login = async (req, res) => {
       cr_usertype:       0,
       cr_fullcode:       fullcode,
       tenantId:          instituteCode,
+      preferredLanguage,
     };
 
     const { accessToken, refreshToken } = issueTokens(payload);
     if (!refreshToken) {
       return res.status(500).json({
-        msg: "Erro ao gerar refresh token!",
+        msg: authMessage(req, "tokenError"),
         errorCode: "TOKEN_GENERATION_ERROR"
       });
     }
@@ -1075,7 +1095,7 @@ const Login = async (req, res) => {
     const persisted = await persistRefreshToken(payload.cr_usercode, refreshToken);
     if (!persisted) {
       return res.status(400).json({
-        msg: "Erro ao actualizar o token.",
+        msg: authMessage(req, "tokenError"),
         errorCode: "TOKEN_UPDATE_ERROR"
       });
     }
@@ -1114,6 +1134,7 @@ const Login = async (req, res) => {
         tenantSlug: selectedTenant.slug,
       }) : null,
       redirectTo,
+      preferredLanguage,
       apps,
       menus,
       fullcode,
@@ -1129,7 +1150,7 @@ const Login = async (req, res) => {
   } catch (err) {
     console.error("[Login]", err.message || err);
     return res.status(500).json({
-      msg: "Erro interno no servidor!",
+      msg: authMessage(req, "serverError"),
       errorCode: "SERVER_ERROR"
     });
   }
@@ -1141,21 +1162,23 @@ const RegisterUserAccount = async (req, res) => {
   try {
     const { ed_user_name, ed_user_email, ed_user_password, ed_user_country, create_by_inst } = req.body;
     const instituteCode = req.session?.user?.eduall_user_session_curentinstitute;
+    const preferredLanguage = normalizeLanguage(req.body?.language);
+    await ensureUserLanguageColumn(res, req);
 
     if (create_by_inst === 1 && !instituteCode)
-      return res.status(403).json({ success: false, msg: "Accesso negado: instituicao nao encontrada na sessao." });
+      return res.status(403).json({ success: false, msg: authMessage(req, "schoolNotFound") });
 
     if (!isValidEmail(ed_user_email))
-      return res.status(300).json({ msg: "Email invalido!" });
+      return res.status(300).json({ msg: authMessage(req, "emailInvalid") });
 
     if (passwordStrength(ed_user_password).value.toLowerCase() === "weak")
-      return res.status(300).json({ msg: "Password demasiado fraca!" });
+      return res.status(300).json({ msg: authMessage(req, "passwordWeak") });
 
     if ((ed_user_name || "").length < 7)
-      return res.status(300).json({ msg: "Nome invalido (minimo 7 caracteres)!" });
+      return res.status(300).json({ msg: authMessage(req, "nameInvalid") });
 
     if ((ed_user_country || "").length < 2)
-      return res.status(300).json({ msg: "Pais invalido!" });
+      return res.status(300).json({ msg: authMessage(req, "countryInvalid") });
 
     // Verifica email duplicado — O(1) com idx_email
     const existing = await ExecuteQuery(
@@ -1167,7 +1190,7 @@ const RegisterUserAccount = async (req, res) => {
     );
 
     if (existing?.length)
-      return res.status(300).json({ msg: "Este email ja esta a ser utilizado!" });
+      return res.status(300).json({ msg: authMessage(req, "emailTaken") });
 
     // Hash da senha — O(2^BCRYPT_ROUNDS)
     const salt         = await bcrypt.genSalt(BCRYPT_ROUNDS);
@@ -1176,9 +1199,11 @@ const RegisterUserAccount = async (req, res) => {
     // Insere utilizador — O(1)
     await ExecuteQuery(
       res,
-      `INSERT INTO eduall_user_accounts (ed_user_account_name, ed_user_account_email, ed_user_account_password, ed_user_account_country)
-       VALUES (?, ?, ?, ?)`,
-      [ed_user_name, ed_user_email, hashPassword, ed_user_country],
+      `INSERT INTO eduall_user_accounts
+         (ed_user_account_name, ed_user_account_email, ed_user_account_password,
+          ed_user_account_country, ed_user_account_language)
+       VALUES (?, ?, ?, ?, ?)`,
+      [ed_user_name, ed_user_email, hashPassword, ed_user_country, preferredLanguage],
       false,
       { db: "eduall_user_accounts", type: "insert", data: req }
     );
@@ -1193,7 +1218,7 @@ const RegisterUserAccount = async (req, res) => {
     );
 
     if (!newUser?.[0])
-      return res.status(500).json({ msg: "Erro ao recuperar o utilizador criado!" });
+      return res.status(500).json({ msg: authMessage(req, "unexpectedServerError") });
 
     const userId = newUser[0].ed_user_account_id;
 
@@ -1227,7 +1252,7 @@ const RegisterUserAccount = async (req, res) => {
   } catch (err) {
     console.error("[RegisterUserAccount]", err.message || err);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao estabelecer ligacao com o servidor!", bug: { a: err.message } });
+      return res.status(500).json({ msg: authMessage(req, "serverError") });
   }
 };
 
@@ -1236,7 +1261,7 @@ const ResendVerificationCode = async (req, res) => {
   try {
     const userId = req.body.ed_verification_user;
     if (!userId)
-      return res.status(400).json({ msg: "Utilizador invalido." });
+      return res.status(400).json({ msg: authMessage(req, "invalidUser") });
 
     // Busca email — O(1)
     const userRows = await ExecuteQuery(
@@ -1249,17 +1274,17 @@ const ResendVerificationCode = async (req, res) => {
 
     const email = userRows?.[0]?.ed_user_account_email;
     if (!email)
-      return res.status(404).json({ msg: "Utilizador nao encontrado!" });
+      return res.status(404).json({ msg: authMessage(req, "userNotFound") });
 
     await SendVerificationCode(email, userId, res, req); // CORRECAO: req passado
 
     if (!res.headersSent)
-      return res.status(200).json({ msg: "Codigo reenviado!" });
+      return res.status(200).json({ msg: authMessage(req, "verificationCodeResent") });
 
   } catch (error) {
     console.error("[ResendVerificationCode]", error.message);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao reenviar codigo!" });
+      return res.status(500).json({ msg: authMessage(req, "verificationCodeResendFailed") });
   }
 };
 
@@ -1281,12 +1306,12 @@ const CheckUserAccountVerificationCode = async (req, res) => {
       db: "eduall_accounts_verification", type: "delete", data: req,
     });
 
-    return res.status(200).json({ msg: "success!" });
+    return res.status(200).json({ msg: authMessage(req, "verificationSuccess") });
 
   } catch (error) {
     console.error("[CheckUserAccountVerificationCode]", error.message);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao verificar codigo!" });
+      return res.status(500).json({ msg: authMessage(req, "verificationFailed") });
   }
 };
 
@@ -1299,7 +1324,7 @@ const UpdateUserPassword = async (req, res) => {
     if (!rec) return;
 
     if (passwordStrength(ed_user_password).value.toLowerCase() === "weak")
-      return res.status(400).json({ msg: "Senha muito fraca!" });
+      return res.status(400).json({ msg: authMessage(req, "passwordWeak") });
 
     const salt         = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashPassword = await bcrypt.hash(ed_user_password, salt);
@@ -1312,12 +1337,12 @@ const UpdateUserPassword = async (req, res) => {
       db: "eduall_accounts_verification", type: "delete", data: req,
     });
 
-    return res.status(200).json({ msg: "Senha actualizada com sucesso!" });
+    return res.status(200).json({ msg: authMessage(req, "passwordUpdated") });
 
   } catch (error) {
     console.error("[UpdateUserPassword]", error.message);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro inesperado no servidor!" });
+      return res.status(500).json({ msg: authMessage(req, "unexpectedServerError") });
   }
 };
 
@@ -1327,10 +1352,10 @@ const UserPasswordReset = async (req, res) => {
     const { ed_user_email } = req.body;
 
     if (!CheckInternet())
-      return res.status(300).json({ msg: "Sem ligacao ao servidor!" });
+      return res.status(300).json({ msg: authMessage(req, "serverError") });
 
     if (!isValidEmail(ed_user_email))
-      return res.status(300).json({ msg: "Email invalido!" });
+      return res.status(300).json({ msg: authMessage(req, "emailInvalid") });
 
     const rows = await ExecuteQuery(
       res,
@@ -1342,16 +1367,16 @@ const UserPasswordReset = async (req, res) => {
 
     // Resposta generica para nao expor se o email existe — seguranca O(1)
     if (!rows?.length)
-      return res.status(300).json({ msg: "Nao existe nenhuma conta associada a este email!" });
+      return res.status(300).json({ msg: authMessage(req, "resetSent") });
 
     const user = rows[0];
     const Code = generateCode(VERIFICATION_CODE_LENGTH);
 
     const html = EmailTemplate(
-      `Recebemos um pedido para recuperar a sua conta Eduall. Clique no link abaixo para redefinir a sua senha.`,
+      authMessage(req, "passwordResetEmailBody"),
       `${process.env.APP_CLIENT_URL}/eduall_passwordreset/${user.ed_user_account_id},${Code}`,
-      `Clique Aqui`,
-      `Recuperar senha`
+      authMessage(req, "passwordResetEmailAction"),
+      authMessage(req, "passwordResetEmailTitle")
     );
 
     // CORRECAO: email vai para user.ed_user_account_email, req passado correctamente
@@ -1361,15 +1386,16 @@ const UserPasswordReset = async (req, res) => {
       res,
       req,
       html,
-      "Eduall - Recuperar password",
+      authMessage(req, "passwordResetEmailSubject"),
       Code,
-      false // nao apaga o utilizador se o email falhar
+      false, // nao apaga o utilizador se o email falhar
+      "resetSent"
     );
 
   } catch (error) {
     console.error("[UserPasswordReset]", error.message);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao estabelecer ligacao com o servidor!" });
+      return res.status(500).json({ msg: authMessage(req, "serverError") });
   }
 };
 
@@ -1384,13 +1410,13 @@ const ChangeCurrentUserPassword = async (req, res) => {
     });
 
     if (!rows?.[0])
-      return res.status(400).json({ msg: "Erro de sessao!" });
+      return res.status(400).json({ msg: authMessage(req, "securitySessionInvalid") });
 
     if (!bcrypt.compareSync(ed_user_oldpassword, rows[0].ed_user_account_password))
-      return res.status(400).json({ msg: "A sua palavra-passe esta incorrecta!" });
+      return res.status(400).json({ msg: authMessage(req, "currentPasswordIncorrect") });
 
     if (passwordStrength(ed_user_newpassword).value.toLowerCase() === "weak")
-      return res.status(300).json({ msg: "A nova palavra-passe e demasiado fraca!" });
+      return res.status(300).json({ msg: authMessage(req, "passwordWeak") });
 
     const salt         = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashPassword = await bcrypt.hash(ed_user_newpassword, salt);
@@ -1399,12 +1425,12 @@ const ChangeCurrentUserPassword = async (req, res) => {
       db: "eduall_user_accounts", type: "update", data: req,
     });
 
-    return res.status(200).json({ msg: "success!" });
+    return res.status(200).json({ msg: authMessage(req, "passwordUpdated") });
 
   } catch (error) {
     console.error("[ChangeCurrentUserPassword]", error.message);
     if (!res.headersSent)
-      return res.status(300).json({ msg: "Erro ao estabelecer ligacao com o servidor!" });
+      return res.status(300).json({ msg: authMessage(req, "serverError") });
   }
 };
 
@@ -1415,10 +1441,10 @@ const ResetUserPasswordWhileLoggedin = async (req, res) => {
     const userId = req.session.user?.eduall_user_session_ID;
 
     if (!new_password || !new_password_repeat || !current_password)
-      return res.status(400).json({ msg: "Todos os campos sao obrigatorios!" });
+      return res.status(400).json({ msg: authMessage(req, "securityFieldsRequired") });
 
     if (new_password !== new_password_repeat)
-      return res.status(400).json({ msg: "A nova senha e a repeticao nao coincidem!" });
+      return res.status(400).json({ msg: authMessage(req, "passwordsDoNotMatch") });
 
     const rows = await ExecuteQuery(
       res,
@@ -1429,13 +1455,13 @@ const ResetUserPasswordWhileLoggedin = async (req, res) => {
     );
 
     if (!rows?.[0])
-      return res.status(404).json({ msg: "Utilizador nao encontrado!" });
+      return res.status(404).json({ msg: authMessage(req, "userNotFound") });
 
     if (!await bcrypt.compare(current_password, rows[0].ed_user_account_password))
-      return res.status(400).json({ msg: "A senha actual esta incorrecta!" });
+      return res.status(400).json({ msg: authMessage(req, "currentPasswordIncorrect") });
 
     if (passwordStrength(new_password).value.toLowerCase() === "weak")
-      return res.status(400).json({ msg: "A nova senha e muito fraca!" });
+      return res.status(400).json({ msg: authMessage(req, "passwordWeak") });
 
     const salt         = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashPassword = await bcrypt.hash(new_password, salt);
@@ -1444,12 +1470,12 @@ const ResetUserPasswordWhileLoggedin = async (req, res) => {
       db: "eduall_user_accounts", type: "update", data: req,
     });
 
-    return res.status(200).json({ msg: "Senha alterada com sucesso!" });
+    return res.status(200).json({ msg: authMessage(req, "passwordUpdatedShort") });
 
   } catch (error) {
     console.error("[ResetUserPasswordWhileLoggedin]", error.message);
     if (!res.headersSent)
-      return res.status(500).json({ msg: "Erro ao estabelecer ligacao com o servidor!" });
+      return res.status(500).json({ msg: authMessage(req, "serverError") });
   }
 };
 
@@ -1459,7 +1485,7 @@ const GoogleAuth = async (req, res) => {
     const { name, email, picture, locale: country } = req.body?.payload || {};
 
     if (!email)
-      return res.status(400).json({ msg: "Email nao encontrado no Google!", errorCode: "GOOGLE_NO_EMAIL" });
+      return res.status(400).json({ msg: authMessage(req, "googleEmailMissing"), errorCode: "GOOGLE_NO_EMAIL" });
 
     let rows = await ExecuteQuery(res, SQL.USER_BY_EMAIL, [email], true, {
       db: "eduall_user_accounts", type: "select", data: req,
@@ -1513,7 +1539,7 @@ const GoogleAuth = async (req, res) => {
       user = rows?.[0];
 
       if (!user)
-        return res.status(500).json({ msg: "Erro ao recuperar novo utilizador.", errorCode: "USER_CREATE_READBACK_FAIL" });
+        return res.status(500).json({ msg: authMessage(req, "unexpectedServerError"), errorCode: "USER_CREATE_READBACK_FAIL" });
 
       await ExecuteQuery(
         res,
@@ -1523,17 +1549,17 @@ const GoogleAuth = async (req, res) => {
         { db: "eduall_user_account_details", type: "insert", data: req }
       ).catch((e) => console.warn("[GoogleAuth] Detalhes:", e.message));
 
-      return createSessionAndRespond(user, req, res, "Utilizador registado e autenticado com sucesso!");
+      return createSessionAndRespond(user, req, res, authMessage(req, "googleUserCreated"));
     }
 
     if (user.ed_user_account_auth !== "google")
-      return res.status(403).json({ msg: "Use email e senha para esta conta!", errorCode: "GOOGLE_AUTH_MISMATCH" });
+      return res.status(403).json({ msg: authMessage(req, "useEmailPassword"), errorCode: "GOOGLE_AUTH_MISMATCH" });
 
-    return createSessionAndRespond(user, req, res, "Login realizado com sucesso!");
+    return createSessionAndRespond(user, req, res, authMessage(req, "googleLoginSuccess"));
 
   } catch (err) {
     console.error("[GoogleAuth]", err.message);
-    return res.status(500).json({ msg: "Lamentamos mas não foi possivel executar está operação .", errorCode: "SERVER_ERROR" });
+    return res.status(500).json({ msg: authMessage(req, "googleServerError"), errorCode: "SERVER_ERROR" });
   }
 };
 
@@ -1603,6 +1629,34 @@ const getCurrentUserInformation = async (req, res) => {
   } catch (e) {
     console.error("[getCurrentUserInformation]", e.message);
     return res.status(500).json({ msg: "Erro ao buscar informacoes!" });
+  }
+};
+
+const UpdateCurrentUserLanguage = async (req, res) => {
+  try {
+    const userId = req.user?.cr_usercode || req.session.user?.eduall_user_session_ID;
+    if (!userId) return res.status(401).json({ msg: authMessage(req, "invalidCredentials") });
+
+    const language = normalizeLanguage(req.body?.language);
+    await ensureUserLanguageColumn(res, req);
+    await ExecuteQuery(
+      res,
+      `UPDATE eduall_user_accounts
+       SET ed_user_account_language = ?
+       WHERE ed_user_account_id = ?
+       LIMIT 1`,
+      [language, userId],
+      false,
+      { db: "eduall_user_accounts", type: "update", data: req }
+    );
+    req.session.user.eduall_user_session_language = language;
+    return res.status(200).json({
+      preferredLanguage: language,
+      msg: authMessage(req, "languageUpdated"),
+    });
+  } catch (error) {
+    console.error("[UpdateCurrentUserLanguage]", error.message);
+    return res.status(500).json({ msg: authMessage(req, "serverError") });
   }
 };
 
@@ -2181,6 +2235,7 @@ module.exports = {
   SearchUsers,
   getSingleUserData,
   getCurrentUserInformation,
+  UpdateCurrentUserLanguage,
   getSingleUserImageData,
   CheckExistentEmail,
   UserAccountDelete,

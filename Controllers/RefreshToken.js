@@ -23,6 +23,11 @@ const {
   requireUserTenantAccess,
   resolvePortalTenant,
 } = require("../auth/tenantAccess");
+const {
+  ensureUserLanguageColumn,
+  resolvePreferredLanguage,
+} = require("../auth/userLanguage");
+const { authMessage } = require("../i18n/authMessages");
 
 const ACCESS_TTL = process.env.ACCESS_TOKEN_TTL || "15m";
 
@@ -127,6 +132,7 @@ const fetchUserAccessAndApps = async (accountId, employeeId, instituteCode, dedi
 // ─── Controller ───────────────────────────────────────────────
 const RefreshToken = async (req, res) => {
   try {
+    await ensureUserLanguageColumn(res, req);
     if (!["host", "subdomain"].includes(req.tenant?.source)) {
       return res.status(200).json({ data: null });
     }
@@ -143,11 +149,11 @@ const RefreshToken = async (req, res) => {
     } = req.session.user;
 
     if (!sessionRefreshToken) {
-      return res.status(401).json({ msg: "Token de sessão em falta." });
+      return res.status(401).json({ msg: authMessage(req, "sessionTokenMissing") });
     }
     if (req.tenant && currentInstitute !== req.tenant.instituteCode) {
       return res.status(403).json({
-        msg: "A sessão não pertence à escola deste subdomínio.",
+        msg: authMessage(req, "schoolNotFound"),
         errorCode: "TENANT_SESSION_MISMATCH",
       });
     }
@@ -165,17 +171,17 @@ const RefreshToken = async (req, res) => {
       )?.[0];
 
       if (!row) {
-        return res.status(401).json({ msg: "Utilizador não encontrado na sessão." });
+        return res.status(401).json({ msg: authMessage(req, "userNotInSession") });
       }
 
       if (CalculateRemainingDays(row.ed_institute_licence_startDate, row.ed_institute_licence_endDate) <= 0) {
-        return res.status(403).json({ msg: "Acesso bloqueado, por favor renove a sua licença." });
+        return res.status(403).json({ msg: authMessage(req, "licenseExpired") });
       }
 
       const cr_institutecode = normalizeInstituteCode(currentInstitute);
       if (!cr_institutecode) {
         return res.status(403).json({
-          msg: "A sessão não possui uma escola válida.",
+          msg: authMessage(req, "sessionSchoolInvalid"),
           errorCode: "TENANT_SESSION_MISMATCH",
         });
       }
@@ -184,7 +190,7 @@ const RefreshToken = async (req, res) => {
       } catch {
         req.session.user.eduall_user_session_curentinstitute = null;
         return res.status(403).json({
-          msg: "A sessão perdeu acesso à escola.",
+          msg: authMessage(req, "sessionSchoolAccessLost"),
           errorCode: "TENANT_ACCESS_DENIED",
         });
       }
@@ -199,7 +205,7 @@ const RefreshToken = async (req, res) => {
 
       if (!pair) {
         req.session.user.eduall_user_session_curentinstitute = null;
-        return res.status(403).json({ msg: "Não foi possível validar a licença da instituição." });
+        return res.status(403).json({ msg: authMessage(req, "licenceValidationFailed") });
       }
 
       const remaining = CalculateRemainingDays(
@@ -209,8 +215,14 @@ const RefreshToken = async (req, res) => {
 
       if (remaining <= 0) {
         req.session.user.eduall_user_session_curentinstitute = null;
-        return res.status(403).json({ msg: "A sua licença expirou. Por favor renove." });
+        return res.status(403).json({ msg: authMessage(req, "licenseExpired") });
       }
+
+      const preferredLanguage = await resolvePreferredLanguage({
+        req,
+        res,
+        user: row,
+      });
 
       const accessToken = issueAccessToken({
         cr_usercode:       row.ed_user_account_id,
@@ -223,6 +235,7 @@ const RefreshToken = async (req, res) => {
         cr_useremail:      row.ed_user_account_email,
         cr_usertype:       0,
         userapp:row.ed_system_account_app_type,
+        preferredLanguage,
       });
 
       const LicenceData = { ...pair, remaining };
@@ -261,6 +274,7 @@ const RefreshToken = async (req, res) => {
         cr_institutecode,
         apps,
         dedicatedAppType, // 👈 Retornar no response
+        preferredLanguage,
       };
       
       return res.status(200).json(mydata);
@@ -274,7 +288,7 @@ const RefreshToken = async (req, res) => {
     )?.[0];
 
     if (!user) {
-      return res.status(401).json({ msg: "Não foi possível validar as suas credenciais." });
+      return res.status(401).json({ msg: authMessage(req, "invalidCredentials") });
     }
 
     const tenant = currentInstitute
@@ -282,13 +296,13 @@ const RefreshToken = async (req, res) => {
       : await resolvePortalTenant(user.ed_user_account_id);
     if (!tenant) {
       return res.status(403).json({
-        msg: "A conta não tem acesso ativo a nenhuma escola.",
+        msg: authMessage(req, "noAccess"),
         errorCode: "TENANT_ACCESS_DENIED",
       });
     }
     if (req.tenant && tenant.instituteCode !== req.tenant.instituteCode) {
       return res.status(403).json({
-        msg: "A sessão não pertence à escola deste subdomínio.",
+        msg: authMessage(req, "schoolNotFound"),
         errorCode: "TENANT_SESSION_MISMATCH",
       });
     }
@@ -297,6 +311,11 @@ const RefreshToken = async (req, res) => {
       await new Promise((resolve, reject) => req.session.save((error) => error ? reject(error) : resolve()));
     }
 
+    const preferredLanguage = await resolvePreferredLanguage({
+      req,
+      res,
+      user,
+    });
     const accessToken = issueAccessToken({
       cr_usercode:       user.ed_user_account_id,
       cr_user_largecode: user.ed_user_account_code,
@@ -306,6 +325,7 @@ const RefreshToken = async (req, res) => {
       tenantId:          tenant.instituteCode,
       cr_institutecode:  tenant.instituteCode,
       cr_institutetype:  Number(tenant.instituteType) || 0,
+      preferredLanguage,
     });
 
     // Utilizador portal → destino fixo, sem apps de gestão
@@ -314,6 +334,7 @@ const RefreshToken = async (req, res) => {
       redirectTo: "/WorkSpaces",
       apps:       [],
       dedicatedAppType: null, // Utilizador comum não tem app dedicada
+      preferredLanguage,
       tenant: {
         instituteCode: tenant.instituteCode,
         slug: tenant.slug || null,
@@ -322,7 +343,7 @@ const RefreshToken = async (req, res) => {
 
   } catch (err) {
     console.error("[RefreshToken]", err?.message || err);
-    return res.status(500).json({ msg: "Erro ao estabelecer ligação com o servidor." });
+    return res.status(500).json({ msg: authMessage(req, "serverError") });
   }
 };
 

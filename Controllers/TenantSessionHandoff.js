@@ -14,6 +14,7 @@ const {
   refreshTokenHash,
   verifyTenantHandoff,
 } = require("../auth/sessionHandoff");
+const { authMessage, normalizeLanguage } = require("../i18n/authMessages");
 
 function saveSession(req) {
   return new Promise((resolve, reject) => {
@@ -46,7 +47,7 @@ async function TenantSessionHandoff(req, res) {
       return res.status(403).json({
         success: false,
         errorCode: "TENANT_HANDOFF_HOST_MISMATCH",
-        msg: "A sessão não pode ser transferida para este endereço.",
+        msg: authMessage(req, "tenantHandoffHostMismatch"),
       });
     }
 
@@ -56,7 +57,7 @@ async function TenantSessionHandoff(req, res) {
       return res.status(403).json({
         success: false,
         errorCode: "TENANT_HANDOFF_ACCESS_DENIED",
-        msg: "A conta não tem acesso ativo a esta escola.",
+        msg: authMessage(req, "tenantHandoffAccessDenied"),
       });
     }
 
@@ -65,6 +66,7 @@ async function TenantSessionHandoff(req, res) {
               ed_user_account_code AS code,
               ed_user_account_name AS name,
               ed_user_account_email AS email,
+              ed_user_account_language AS language,
               ed_usertoken AS currentToken
          FROM eduall_user_accounts
         WHERE ed_user_account_id = ?
@@ -83,7 +85,7 @@ async function TenantSessionHandoff(req, res) {
       return res.status(401).json({
         success: false,
         errorCode: "TENANT_HANDOFF_EXPIRED",
-        msg: "A transferência de sessão expirou. Inicie sessão novamente.",
+        msg: authMessage(req, "tenantHandoffExpired"),
       });
     }
 
@@ -104,7 +106,7 @@ async function TenantSessionHandoff(req, res) {
         return res.status(403).json({
           success: false,
           errorCode: "TENANT_HANDOFF_ACCESS_DENIED",
-          msg: "A conta não tem acesso administrativo a esta escola.",
+          msg: authMessage(req, "tenantHandoffAdminDenied"),
         });
       }
     }
@@ -131,7 +133,7 @@ async function TenantSessionHandoff(req, res) {
       return res.status(401).json({
         success: false,
         errorCode: "TENANT_HANDOFF_EXPIRED",
-        msg: "A transferência de sessão expirou. Inicie sessão novamente.",
+        msg: authMessage(req, "tenantHandoffExpired"),
       });
     }
 
@@ -162,6 +164,7 @@ async function TenantSessionHandoff(req, res) {
         cr_usertype: Number(handoff.userType),
         ...(fullcode ? { cr_fullcode: fullcode } : {}),
         tenantId: tenant.instituteCode,
+        preferredLanguage: normalizeLanguage(account.language),
       },
       process.env.ACCESS_TOKEN_SECRET,
       { expiresIn: process.env.ACCESS_TOKEN_TTL || "15m" }
@@ -170,6 +173,7 @@ async function TenantSessionHandoff(req, res) {
     return res.status(200).json({
       success: true,
       accessToken,
+      preferredLanguage: normalizeLanguage(account.language),
       tenant: {
         instituteCode: tenant.instituteCode,
         slug: selectedTenant.slug,
@@ -180,7 +184,7 @@ async function TenantSessionHandoff(req, res) {
       return res.status(403).json({
         success: false,
         errorCode: "TENANT_HANDOFF_ACCESS_DENIED",
-        msg: "A conta não tem acesso ativo a esta escola.",
+        msg: authMessage(req, "tenantHandoffAccessDenied"),
       });
     }
     const expired = error.name === "TokenExpiredError";
@@ -188,8 +192,8 @@ async function TenantSessionHandoff(req, res) {
       success: false,
       errorCode: expired ? "TENANT_HANDOFF_EXPIRED" : "TENANT_HANDOFF_INVALID",
       msg: expired
-        ? "A transferência de sessão expirou. Inicie sessão novamente."
-        : "Não foi possível transferir a sessão para esta escola.",
+        ? authMessage(req, "tenantHandoffExpired")
+        : authMessage(req, "tenantHandoffFailed"),
     });
   }
 }

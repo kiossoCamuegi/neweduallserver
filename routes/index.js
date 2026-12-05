@@ -17,7 +17,7 @@ const { GetSingleStudent, GetSingleStudentByCode,GetStudents, GetStudentsPage, G
     uploadStd} = require("../Controllers/Students");
 const { CheckExistentEmail, getSingleUserData, GetUserAccounAccess, getUsers, Login, RegisterUserAccounAccess,
    RegisterUserAccount, uploadUserAccountPicture, UserAccountDelete, UpdateUserAccount, getSingleUserImageData,
-    CheckUserAccountVerificationCode, UserPasswordReset, UpdateUserPassword, getCurrentUserInformation, UPDATEProfilePicture,
+    CheckUserAccountVerificationCode, UserPasswordReset, UpdateUserPassword, getCurrentUserInformation, UpdateCurrentUserLanguage, UPDATEProfilePicture,
      uploadUserAccountBackgroundPicture, UPDATEProfileCoverImage, SearchUsers, ChangeCurrentUserPassword,
      UpdateUserAccountWhileLoggedin,
      ResetUserPasswordWhileLoggedin,   GoogleAuth} = require("../Controllers/Users");
@@ -47,7 +47,7 @@ const { GetProviders, GetSingleProvider, ProviderDelete, ProviderUpdate, Registe
 const { FeePaymentDelete, GetFeepayments, GetSinglePaidMonth, GetSinglePayment, GetSingleStudentFees, RegisterFeepayment, FeePaymentUpdate, GetAllClassesPaymentsStatus, GetClassPaymentsStatusById, GetSingleStudentPaymentStatus, GetSingleStudentPaymentStatusByRFID, CheckBordereauStatus, GetBordereauDetail, SetBordereauOriginalValue, ImportSinglePayment, ImportBatchPayments } = require("../Controllers/FeesPayments");
 const { CoinDelete, CoinUpdate, GetCoins, RegisterCoin, GetSingleCoin } = require("../Controllers/Coins");
 const { GetProducts, GetSingleProduct, ProductDelete, ProductUpdate, RegisterProducts, uploadProductPicture } = require("../Controllers/Products");
-const { EmployeeDelete, EmployeeUpdate, Getemployees, GetSingleEmployee, RegisterEmployee, uploadEmployeePicture, GetEmployeeByJobTitle, GetEmployeeDataByUser } = require("../Controllers/Employees");
+const { EmployeeDelete, EmployeeUpdate, Getemployees, GetEmployeesPage, GetSingleEmployee, RegisterEmployee, uploadEmployeePicture, GetEmployeeByJobTitle, GetEmployeeDataByUser } = require("../Controllers/Employees");
 const { GetSpecificFiles, RegisterFile, uploadFiles, FileDelete } = require("../Controllers/FilesStorage");
 const { RegisterRequest, GetRequests, RequestUpdate, RequestDelete, GetsingleRequest } = require("../Controllers/Requests");
 const { GetSingleStudentTransference, GetStudentTransferences, RegisterStudentTransference, StudentTransferenceDelete, StudentTransferenceUpdate } = require("../Controllers/StudentTransference");
@@ -477,6 +477,7 @@ router.get('/eduallcheckexistentuseraccountemail/:EMAIL', VerifyToken,  CheckExi
 router.get('/eduallsingleuserdata/get/:ID', VerifyToken,  getSingleUserData);
 router.get('/eduallgetuserimagebyuser/get/:EMAIL',  getSingleUserImageData);
 router.get('/eduallgetcurrentuserdata/get/', VerifyToken, getCurrentUserInformation);
+router.put('/api/me/language', VerifyToken, UpdateCurrentUserLanguage);
 router.get('/eduallsearchusers/search/:TEXT', VerifyToken,  SearchUsers);
 router.get('/eduallgetuseraccess/get/:ID', VerifyToken,  GetUserAccounAccess);
 router.get('/eduallgetsinglesystemuseracccount/get/:ID', VerifyToken,  GetSingleInstituteUserAccount);
@@ -895,6 +896,7 @@ router.put("/eduallproductupdate/update/:ID", VerifyToken, uploadProductPicture,
 
 // --- FUNCIONÁRIOS ---
 router.get("/eduallemployeesget/get/", VerifyToken, Getemployees);
+router.get("/eduallemployees/page/get", VerifyToken, GetEmployeesPage);
 router.get("/eduallgetemployeebyjobtitle/get/:CODE", VerifyToken,  GetEmployeeByJobTitle);
 router.get("/eduallsinglemployee/get/:ID", VerifyToken,  GetSingleEmployee);
 
