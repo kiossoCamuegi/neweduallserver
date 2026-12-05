@@ -6,6 +6,7 @@ const { GetCurrentUserData } = require("./GetCurrentUserData");
 const DeviceDetector = require('node-device-detector');
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require('./Auditory');
+const { clearTenantBrandingCache } = require("../middleware/ResolveTenant");
 const cloudinary = require('cloudinary').v2;
 
 // ── NOVO: Modelo de Processo de Matrícula configurável por escola ─────────
@@ -270,7 +271,7 @@ const InstituteUpdate = async (req, res) => {
           ed_institute_bank2_account_number = ?, ed_institute_bank2_recipient = ?, 
           ed_institute_iva_value = ?, ed_institute_language = ?, ed_institute_website = ?, 
           ed_institute_slogan = ?, ed_institute_docheader = ?, ed_institute_logo = ?, 
-          ed_logo_urlcloudinary = ?${enrollmentModelProvided ? ", ed_institute_enrollment_model = ?" : ""} 
+          ed_logo_urlcloudinary = ?, ed_branding_version = ed_branding_version + 1${enrollmentModelProvided ? ", ed_institute_enrollment_model = ?" : ""} 
         WHERE ed_institute_deleted = 0 AND ed_institute_code = ?`
       : `UPDATE eduall_institutes SET 
           ed_institute_name = ?, ed_institute_state = ?, ed_institute_principal = ?, 
@@ -282,7 +283,7 @@ const InstituteUpdate = async (req, res) => {
           ed_institute_bank1_recipient = ?, ed_institute_bank2 = ?, 
           ed_institute_bank2_account_number = ?, ed_institute_bank2_recipient = ?, 
           ed_institute_iva_value = ?, ed_institute_language = ?, ed_institute_website = ?, 
-          ed_institute_slogan = ?, ed_institute_docheader = ?${enrollmentModelProvided ? ", ed_institute_enrollment_model = ?" : ""} 
+          ed_institute_slogan = ?, ed_institute_docheader = ?, ed_branding_version = ed_branding_version + 1${enrollmentModelProvided ? ", ed_institute_enrollment_model = ?" : ""} 
         WHERE ed_institute_deleted = 0 AND ed_institute_code = ?`;
 
     const PARAMS = req.file
@@ -316,6 +317,7 @@ const InstituteUpdate = async (req, res) => {
       type: "update",
       data: req,
     });
+    clearTenantBrandingCache(req.session.user.eduall_user_session_curentinstitute);
 
     await RegisterAuditAction({
       session: req.session,

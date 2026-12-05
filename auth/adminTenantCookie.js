@@ -19,8 +19,21 @@ function setLastAdminTenant(req, res, slug) {
     sameSite: "lax",
     domain: cookieDomain(req) || undefined,
     path: "/",
-    maxAge: 365 * 24 * 60 * 60 * 1000,
+    maxAge: 31 * 24 * 60 * 60 * 1000,
   });
+}
+
+function clearLastAdminTenant(req, res) {
+  if (!res?.clearCookie) return;
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  };
+  res.clearCookie(COOKIE_NAME, options);
+  const domain = cookieDomain(req);
+  if (domain) res.clearCookie(COOKIE_NAME, { ...options, domain });
 }
 
 function readLastAdminTenant(req) {
@@ -30,6 +43,7 @@ function readLastAdminTenant(req) {
 
 module.exports = {
   COOKIE_NAME,
+  clearLastAdminTenant,
   readLastAdminTenant,
   setLastAdminTenant,
 };

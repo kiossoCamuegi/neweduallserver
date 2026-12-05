@@ -4,11 +4,11 @@ const { requireUserTenantAccess } = require("../auth/tenantAccess");
 
 async function RequireTenantMembership(req, res, next) {
   try {
-    if (!req.tenant) {
+    if (!["host", "subdomain"].includes(req.tenant?.source)) {
       return res.status(403).json({
         success: false,
         error: { code: "TENANT_REQUIRED", params: {} },
-        msg: "Esta operação exige um subdomínio de escola válido.",
+        msg: "Esta operação exige uma sessão com uma escola válida.",
       });
     }
 

@@ -49,10 +49,11 @@ test("login social e refresh vinculam o token ao tenant", () => {
   assert.match(refresh, /requireUserTenantAccess/);
 });
 
-test("rotas admin exigem subdomínio e o portal usa a sessão do utilizador", () => {
+test("rotas autenticadas usam o tenant da sessão no domínio central", () => {
   const source = read("middleware/VerifyToken.js");
-  assert.match(source, /req\.isAdminRequest && !hasHostTenant/);
-  assert.match(source, /ADMIN_SUBDOMAIN_REQUIRED/);
+  assert.doesNotMatch(source, /ADMIN_SUBDOMAIN_REQUIRED/);
+  assert.match(source, /TENANT_REQUIRED/);
+  assert.match(source, /isLegacyAssetRequest/);
   assert.match(source, /req\.tenantContext = await requireUserTenantAccess/);
   assert.doesNotMatch(read("app.js"), /app\.use\(AdminTenantRedirect\)/);
 });

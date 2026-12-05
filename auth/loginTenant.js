@@ -73,11 +73,12 @@ function instituteAvailability(row) {
 }
 
 async function resolveLoginTenant(req) {
-  const subdomainCode = normalizeInstituteCode(req.tenant?.instituteCode);
-  const sessionCode = normalizeInstituteCode(
-    req.session?.user?.eduall_user_session_curentinstitute
-  );
-  const requestedCode = subdomainCode || sessionCode;
+  // A escola vem do Host quando este a identifica. No domínio central, deve
+  // vir das credenciais e não de uma sessão anterior (o login roda sessão).
+  const requestedHostCode = ["host", "subdomain", "query"].includes(req.tenant?.source)
+    ? normalizeInstituteCode(req.tenant?.instituteCode)
+    : "";
+  const requestedCode = requestedHostCode;
   if (!requestedCode) {
     return {
       source: "missing",
@@ -88,7 +89,7 @@ async function resolveLoginTenant(req) {
 
   const row = await findInstituteByCode(requestedCode);
   return {
-    source: subdomainCode ? "subdomain" : "session",
+    source: req.tenant?.source || "missing",
     row,
     availability: instituteAvailability(row),
   };

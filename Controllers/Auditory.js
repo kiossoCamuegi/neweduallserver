@@ -633,13 +633,119 @@ const GetAllAuditActionsForAllInstitutes = async (req, res) => {
   }
 };
 
+const GetInstitutionAuditPage = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const offset = (page - 1) * limit;
+    const search = String(req.query.search || "").trim().slice(0, 120);
+    const conditions = ["a.ed_auditory_institute_code = ?"];
+    const params = [instituteCode];
+    if (search) {
+      conditions.push(`(
+        a.ed_auditory_form LIKE ?
+        OR a.ed_auditory_description LIKE ?
+        OR u.ed_user_account_name LIKE ?
+      )`);
+      params.push(...Array.from({ length: 3 }, () => `%${search}%`));
+    }
+    const where = conditions.join(" AND ");
+    const from = `
+      FROM eduall_auditory a
+      LEFT JOIN eduall_user_accounts u
+        ON u.ed_user_account_id = a.ed_auditory_user_code
+      WHERE ${where}
+    `;
+    const sortMap = {
+      number: "a.ed_auditory_id",
+      form: "a.ed_auditory_form",
+      action: "a.ed_auditory_action",
+      user: "u.ed_user_account_name",
+      date: "a.ed_auditory_registerDate",
+    };
+    const sortColumn = sortMap[String(req.query.sort || "date")] || sortMap.date;
+    const order = String(req.query.order || "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
+    const [countRows, rows] = await Promise.all([
+      ExecuteQuery(
+        res,
+        `SELECT COUNT(*) AS total ${from}`,
+        params,
+        true,
+        { db: "eduall_auditory", type: "select", data: req }
+      ),
+      ExecuteQuery(
+        res,
+        `SELECT
+           a.*,
+           COALESCE(NULLIF(u.ed_user_account_name, ''), 'Utilizador') AS user_name
+         ${from}
+         ORDER BY ${sortColumn} ${order}, a.ed_auditory_id DESC
+         LIMIT ${limit} OFFSET ${offset}`,
+        params,
+        true,
+        { db: "eduall_auditory", type: "select", data: req }
+      ),
+    ]);
+    const total = Number(countRows?.[0]?.total || 0);
+    return res.status(200).json({
+      data: rows || [],
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      msg: "Não foi possível carregar o histórico de logs.",
+      error: error.message,
+    });
+  }
+};
+
+const GetInstitutionAuditSummary = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT ed_auditory_action AS actionCode, COUNT(*) AS total
+       FROM eduall_auditory
+       WHERE ed_auditory_institute_code = ?
+       GROUP BY ed_auditory_action`,
+      [instituteCode],
+      true,
+      { db: "eduall_auditory", type: "select", data: req }
+    );
+    const summary = { created: 0, updated: 0, deleted: 0, other: 0 };
+    (rows || []).forEach((row) => {
+      const total = Number(row.total) || 0;
+      if (Number(row.actionCode) === 1) summary.created += total;
+      else if (Number(row.actionCode) === 2) summary.updated += total;
+      else if (Number(row.actionCode) === 3) summary.deleted += total;
+      else summary.other += total;
+    });
+    return res.status(200).json(summary);
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      msg: "Não foi possível calcular o resumo dos logs.",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   RegisterAuditAction,
   joinSocketRooms,
   buildNotificationsRouter,
   GetAllAuditActionsByInstitute,
   GetAuditActionsByUser,
-  GetAllAuditActionsForAllInstitutes
+  GetAllAuditActionsForAllInstitutes,
+  GetInstitutionAuditPage,
+  GetInstitutionAuditSummary,
 };
 
 

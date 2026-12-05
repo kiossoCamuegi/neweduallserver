@@ -26,6 +26,7 @@ function publicTenantContext(req, res) {
       status: "error",
       errorCode: resolution?.errorCode || "TENANT_RESOLUTION_FAILED",
       branding: platformBranding,
+      institution: null,
       version: 0,
       sessionTenant,
       sessionTenantMismatch: false,
@@ -38,6 +39,7 @@ function publicTenantContext(req, res) {
       found: false,
       status: "not_found",
       branding: platformBranding,
+      institution: null,
       version: 0,
       sessionTenant,
       sessionTenantMismatch: false,
@@ -50,6 +52,7 @@ function publicTenantContext(req, res) {
       found: false,
       status: "inactive",
       branding: platformBranding,
+      institution: null,
       version: 0,
       sessionTenant,
       sessionTenantMismatch: Boolean(
@@ -86,6 +89,7 @@ function publicTenantContext(req, res) {
         }
       : null,
     branding: resolution.branding,
+    institution: resolution.institution || null,
     version: resolution.brandingVersion,
     sessionTenant,
     sessionTenantMismatch: Boolean(

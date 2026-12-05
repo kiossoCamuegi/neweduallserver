@@ -11,6 +11,7 @@ const { CheckExistentEmail, getSingleUserData, GetUserAccounAccess, getUsers, Lo
      UpdateUserAccountWhileLoggedin,
      ResetUserPasswordWhileLoggedin} = require("../Controllers/Users");
 const VerifyToken  = require("../middleware/VerifyToken");
+const { clearLastAdminTenant } = require("../auth/adminTenantCookie");
 const { ClassDelete, ClassUpdate, GetClass, GetSingleClass, RegisterClass, GetClassInformation } = require("../Controllers/Class");
 const { CourseDelete, CourseUpdate, GetCourse, GetsingleCourse, RegisterCourse } = require("../Controllers/Courses");
 const { AcademicyearDelete, AcademicyearUpdate, GetAcademicYear, GetSingleAcademicYear, RegisterAcademicYear } = require("../Controllers/AcademicYear");
@@ -165,6 +166,7 @@ router.delete('/logout', (req, res, next) => {
   req.session.destroy((err) => {
     if (err) return res.status(500).json({ msg: "Error during logout." });
     res.clearCookie("connect.sid");
+    clearLastAdminTenant(req, res);
     return res.json({ msg: "Logged out successfully." });
   });
 });

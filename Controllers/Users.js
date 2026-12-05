@@ -25,6 +25,7 @@ const {
 } = require("../auth/tenantAccess");
 const { setLastAdminTenant } = require("../auth/adminTenantCookie");
 const { findInstituteByCode, resolveLoginTenant } = require("../auth/loginTenant");
+const { issueTenantHandoff } = require("../auth/sessionHandoff");
 const { auditSecurityEvent } = require("../services/securityAudit");
 
 require("dotenv").config();
@@ -218,17 +219,32 @@ const saveSession = (req) => new Promise((resolve, reject) => {
   req.session.save((error) => error ? reject(error) : resolve());
 });
 
+const destroySession = (req) => new Promise((resolve, reject) => {
+  if (!req.session) return resolve();
+  req.session.destroy((error) => error ? reject(error) : resolve());
+});
+
 const establishAuthenticatedSession = async (req, data) => {
   await regenerateSession(req);
   req.session.user = data;
   await saveSession(req);
 };
 
+const usesLocalTenantSession = (req, tenant) => (
+  ["host", "subdomain"].includes(req.tenant?.source)
+  && req.tenant?.slug === tenant?.slug
+);
+
 /** Responde com tokens e sessao — O(1) */
 const createSessionAndRespond = async (user, req, res, msg) => {
-  const tenant = req.tenant
-    ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
-    : await resolvePortalTenant(user.ed_user_account_id);
+  let tenant = null;
+  try {
+    tenant = req.tenant
+      ? await requireUserTenantAccess(user.ed_user_account_id, req.tenant.instituteCode)
+      : await resolvePortalTenant(user.ed_user_account_id);
+  } catch {
+    tenant = null;
+  }
   if (!tenant) {
     return res.status(401).json({
       msg: "Credenciais inválidas.",
@@ -257,19 +273,28 @@ const createSessionAndRespond = async (user, req, res, msg) => {
 
   await logLogin(payload.cr_usercode, "google");
 
-  await establishAuthenticatedSession(req, {
-    eduall_user_session_refreshToken: refreshToken,
-    eduall_user_session_ID: payload.cr_usercode,
-    eduall_user_session_curentinstitute: tenant.instituteCode,
-    eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
-    accessToken,
-  });
-  setRefreshCookie(res, refreshToken);
+  if (usesLocalTenantSession(req, tenant)) {
+    await establishAuthenticatedSession(req, {
+      eduall_user_session_refreshToken: refreshToken,
+      eduall_user_session_ID: payload.cr_usercode,
+      eduall_user_session_curentinstitute: tenant.instituteCode,
+      eduall_user_session_curentinstitute_type: Number(tenant.instituteType) || 0,
+      accessToken,
+    });
+    setRefreshCookie(res, refreshToken);
+  } else {
+    await destroySession(req);
+  }
   if (req.tenant) setLastAdminTenant(req, res, req.tenant.slug);
 
   return res.status(200).json({
     msg,
     accessToken,
+    tenantHandoffToken: (tenant.slug || req.tenant?.slug) ? issueTenantHandoff({
+      payload,
+      refreshToken,
+      tenantSlug: tenant.slug || req.tenant?.slug,
+    }) : null,
     tenant: {
       instituteCode: tenant.instituteCode,
       slug: tenant.slug || req.tenant?.slug || null,
@@ -681,6 +706,22 @@ const Login = async (req, res) => {
       });
     }
 
+    if (req.tenantResolution?.status === "not_found") {
+      await auditSecurityEvent({
+        req,
+        eventType: "LOGIN",
+        outcome: "school_not_found",
+        userIdentifier: identifier,
+        metadata: { host: req.tenantResolution.host || null },
+      });
+      return res.status(404).json({
+        success: false,
+        error: { code: "SCHOOL_NOT_FOUND", params: {} },
+        errorCode: "SCHOOL_NOT_FOUND",
+        msg: "A instituição indicada não existe.",
+      });
+    }
+
     const tenantResolution = await resolveLoginTenant(req);
     const invalidCredentials = async (outcome = "invalid_credentials") => {
       await auditSecurityEvent({
@@ -795,14 +836,18 @@ const Login = async (req, res) => {
 
       await logLogin(payload.cr_usercode, "email");
 
-      await establishAuthenticatedSession(req, {
-        eduall_user_session_refreshToken: refreshToken,
-        eduall_user_session_ID:           payload.cr_usercode,
-        eduall_user_session_curentinstitute: instituteCode,
-        eduall_user_session_curentinstitute_type: payload.cr_institutetype,
-        accessToken,
-      });
-      setRefreshCookie(res, refreshToken);
+      if (usesLocalTenantSession(req, selectedTenant)) {
+        await establishAuthenticatedSession(req, {
+          eduall_user_session_refreshToken: refreshToken,
+          eduall_user_session_ID:           payload.cr_usercode,
+          eduall_user_session_curentinstitute: instituteCode,
+          eduall_user_session_curentinstitute_type: payload.cr_institutetype,
+          accessToken,
+        });
+        setRefreshCookie(res, refreshToken);
+      } else {
+        await destroySession(req);
+      }
       setLastAdminTenant(req, res, selectedTenant.slug);
       await auditSecurityEvent({
         req,
@@ -815,6 +860,11 @@ const Login = async (req, res) => {
 
       return res.status(200).json({
         accessToken,
+        tenantHandoffToken: selectedTenant.slug ? issueTenantHandoff({
+          payload,
+          refreshToken,
+          tenantSlug: selectedTenant.slug,
+        }) : null,
         redirectTo: null,
         tenant: {
           instituteCode,
@@ -876,32 +926,6 @@ const Login = async (req, res) => {
       }
     } catch {
       return invalidCredentials("tenant_membership_denied");
-    }
-
-    const tenantSource = req.tenant?.source;
-    if (!["host", "subdomain"].includes(tenantSource)) {
-      setLastAdminTenant(req, res, selectedTenant.slug);
-      await auditSecurityEvent({
-        req,
-        eventType: "LOGIN",
-        outcome: "subdomain_required",
-        instituteCode,
-        userIdentifier: identifier,
-        metadata: { source: selectionSource, loginType: "username" },
-      });
-      return res.status(409).json({
-        success: false,
-        error: {
-          code: "TENANT_SUBDOMAIN_REQUIRED",
-          params: { instituteCode, slug: selectedTenant.slug },
-        },
-        errorCode: "TENANT_SUBDOMAIN_REQUIRED",
-        msg: "Aceda através do endereço da sua escola.",
-        tenant: {
-          instituteCode,
-          slug: selectedTenant.slug,
-        },
-      });
     }
 
     try {
@@ -1058,16 +1082,20 @@ const Login = async (req, res) => {
 
     await logLogin(payload.cr_usercode, "username");
 
-    await establishAuthenticatedSession(req, {
-      eduall_user_session_refreshToken:         refreshToken,
-      eduall_user_session_username:             u.ed_system_account_name,
-      eduall_user_session_curentinstitute:      instituteCode,
-      eduall_user_session_curentinstitute_type: u.ed_institute_type * 1,
-      eduall_user_session_ID:                   payload.cr_usercode,
-      eduall_user_session_fullcode:              fullcode,
-      accessToken,
-    });
-    setRefreshCookie(res, refreshToken);
+    if (usesLocalTenantSession(req, selectedTenant)) {
+      await establishAuthenticatedSession(req, {
+        eduall_user_session_refreshToken:         refreshToken,
+        eduall_user_session_username:             u.ed_system_account_name,
+        eduall_user_session_curentinstitute:      instituteCode,
+        eduall_user_session_curentinstitute_type: u.ed_institute_type * 1,
+        eduall_user_session_ID:                   payload.cr_usercode,
+        eduall_user_session_fullcode:              fullcode,
+        accessToken,
+      });
+      setRefreshCookie(res, refreshToken);
+    } else {
+      await destroySession(req);
+    }
     setLastAdminTenant(req, res, selectedTenant.slug);
     await auditSecurityEvent({
       req,
@@ -1080,6 +1108,11 @@ const Login = async (req, res) => {
 
     return res.status(200).json({
       accessToken,
+      tenantHandoffToken: selectedTenant.slug ? issueTenantHandoff({
+        payload,
+        refreshToken,
+        tenantSlug: selectedTenant.slug,
+      }) : null,
       redirectTo,
       apps,
       menus,

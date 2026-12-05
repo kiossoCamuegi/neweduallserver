@@ -164,9 +164,29 @@ const FetchServicePayments = async (req, instituteCode) => {
       
       c.ed_coin_code,
       c.ed_coin_id,
+      item_data.items,
+      fee_data.fees
       
-      (
-        SELECT JSON_ARRAYAGG(
+    FROM eduall_service_payments sp
+    LEFT JOIN eduall_students st ON st.ed_student_id = sp.ed_service_payment_student_code
+      AND COALESCE(st.ed_student_deleted, 0) = 0
+    LEFT JOIN (
+      SELECT
+        ed_coin_institute_code,
+        MIN(ed_coin_id) AS default_coin_id
+      FROM eduall_coins
+      WHERE COALESCE(ed_coin_deleted, 0) = 0
+      GROUP BY ed_coin_institute_code
+    ) default_coin
+      ON CONVERT(default_coin.ed_coin_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        = CONVERT(sp.ed_service_payment_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    LEFT JOIN eduall_coins c
+      ON c.ed_coin_id = default_coin.default_coin_id
+    LEFT JOIN (
+      SELECT
+        spi.ed_service_payment_code,
+        spi.ed_service_institute_code,
+        JSON_ARRAYAGG(
           JSON_OBJECT(
             'id', spi.ed_service_payment_item_id,
             'service_id', spi.ed_service_id,
@@ -175,27 +195,33 @@ const FetchServicePayments = async (req, instituteCode) => {
             'quantity', spi.ed_service_quantity,
             'unit_price', spi.ed_service_unit_price,
             'discount_percent', spi.ed_service_discount_percent,
-            'total_price', (spi.ed_service_unit_price * spi.ed_service_quantity) - 
+            'total_price', (spi.ed_service_unit_price * spi.ed_service_quantity) -
                           ((spi.ed_service_unit_price * spi.ed_service_quantity * spi.ed_service_discount_percent) / 100),
             'is_matricula', spi.ed_service_is_matricula,
             'is_confirmation', spi.ed_service_is_confirmation,
             'deleted', COALESCE(spi.ed_service_payment_item_deleted, 0)
           )
-        )
-        FROM eduall_service_payment_items spi
-        LEFT JOIN eduall_services srv_item ON srv_item.ed_service_id = spi.ed_service_id
-        WHERE spi.ed_service_payment_code COLLATE utf8mb4_general_ci
-            = sp.ed_service_payment_code COLLATE utf8mb4_general_ci
-          AND COALESCE(spi.ed_service_payment_item_deleted, 0) = 0
-      ) AS items,
-      
-      (
-        SELECT JSON_ARRAYAGG(
+        ) AS items
+      FROM eduall_service_payment_items spi
+      LEFT JOIN eduall_services srv_item
+        ON srv_item.ed_service_id = spi.ed_service_id
+      WHERE COALESCE(spi.ed_service_payment_item_deleted, 0) = 0
+      GROUP BY spi.ed_service_payment_code, spi.ed_service_institute_code
+    ) item_data
+      ON item_data.ed_service_payment_code COLLATE utf8mb4_general_ci
+        = sp.ed_service_payment_code COLLATE utf8mb4_general_ci
+      AND CONVERT(item_data.ed_service_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        = CONVERT(sp.ed_service_payment_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    LEFT JOIN (
+      SELECT
+        fp.ed_fee_payment_invoiceCode,
+        fp.ed_fee_payment_institute_code,
+        JSON_ARRAYAGG(
           JSON_OBJECT(
             'id', fp.ed_fee_payment_id,
             'student_id', fp.ed_fee_payment_student,
             'month', fp.ed_fee_payment_month,
-            'month_name', ELT(fp.ed_fee_payment_month, 
+            'month_name', ELT(fp.ed_fee_payment_month,
               'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
               'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'),
             'service_id', fp.ed_fee_payment_service,
@@ -203,19 +229,17 @@ const FetchServicePayments = async (req, instituteCode) => {
             'price', IF(fp.ed_fee_payment_price > 0, fp.ed_fee_payment_price, NULL),
             'deleted', COALESCE(fp.ed_fee_payment_deleted, 0)
           )
-        )
-        FROM eduall_fees_payments fp
-        LEFT JOIN eduall_services srv_fee ON srv_fee.ed_service_id = fp.ed_fee_payment_service
-        WHERE fp.ed_fee_payment_invoiceCode COLLATE utf8mb4_general_ci
-            = sp.ed_service_payment_code COLLATE utf8mb4_general_ci
-          AND COALESCE(fp.ed_fee_payment_deleted, 0) = 0
-      ) AS fees
-      
-    FROM eduall_service_payments sp
-    LEFT JOIN eduall_students st ON st.ed_student_id = sp.ed_service_payment_student_code
-      AND COALESCE(st.ed_student_deleted, 0) = 0
-    LEFT JOIN eduall_coins c ON c.ed_coin_institute_code = sp.ed_service_payment_institute_code
-      AND COALESCE(c.ed_coin_deleted, 0) = 0
+        ) AS fees
+      FROM eduall_fees_payments fp
+      LEFT JOIN eduall_services srv_fee
+        ON srv_fee.ed_service_id = fp.ed_fee_payment_service
+      WHERE COALESCE(fp.ed_fee_payment_deleted, 0) = 0
+      GROUP BY fp.ed_fee_payment_invoiceCode, fp.ed_fee_payment_institute_code
+    ) fee_data
+      ON fee_data.ed_fee_payment_invoiceCode COLLATE utf8mb4_general_ci
+        = sp.ed_service_payment_code COLLATE utf8mb4_general_ci
+      AND CONVERT(fee_data.ed_fee_payment_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        = CONVERT(sp.ed_service_payment_institute_code USING utf8mb4) COLLATE utf8mb4_unicode_ci
     
     WHERE COALESCE(sp.ed_service_payment_deleted, 0) = 0
       AND sp.ed_service_payment_institute_code = ?

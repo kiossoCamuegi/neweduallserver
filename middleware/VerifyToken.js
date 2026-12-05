@@ -11,11 +11,11 @@ const VerifyToken = async (req, res, next) => {
         /^\/(?:images|assets|videos)(?:\/|$)/.test(req.originalUrl || "")
         || /^\/(?:images|assets|videos)(?:\/|$)/.test(req.path || "");
 
-    if (req.isAdminRequest && !hasHostTenant && !isLegacyAssetRequest) {
+    if (!hasHostTenant && !isLegacyAssetRequest) {
         return res.status(403).json({
             success: false,
-            code: "ADMIN_SUBDOMAIN_REQUIRED",
-            msg: "A área administrativa exige o subdomínio da escola.",
+            code: "TENANT_REQUIRED",
+            msg: "É necessário aceder através do endereço de uma instituição válida.",
         });
     }
 
@@ -39,16 +39,6 @@ const VerifyToken = async (req, res, next) => {
         req.user = decoded;
 
         const sessionUser = req.session?.user || {};
-        const isAdminSession = Number(decoded.cr_usertype) === 0
-            || Boolean(sessionUser.eduall_user_session_username);
-        if (isAdminSession && !hasHostTenant && !isLegacyAssetRequest) {
-            return res.status(403).json({
-                success: false,
-                code: "ADMIN_SUBDOMAIN_REQUIRED",
-                msg: "A área administrativa exige o subdomínio da escola.",
-            });
-        }
-
         const sessionUserId = Number(sessionUser.eduall_user_session_ID);
         const tokenUserId = Number(decoded.cr_usercode);
         if (!sessionUserId || !tokenUserId || sessionUserId !== tokenUserId) {
@@ -59,7 +49,7 @@ const VerifyToken = async (req, res, next) => {
             });
         }
 
-        if (req.tenant) {
+        if (hasHostTenant) {
             const sessionTenant = sessionUser.eduall_user_session_curentinstitute;
             const tokenTenant = decoded.tenantId || decoded.cr_institutecode;
             if (
@@ -91,7 +81,7 @@ const VerifyToken = async (req, res, next) => {
                 return res.status(403).json({
                     success: false,
                     code: "TENANT_SESSION_MISMATCH",
-                    msg: "A sessão não possui um tenant válido.",
+                    msg: "A sessão não possui uma instituição válida.",
                 });
             }
             req.tenantContext = await requireUserTenantAccess(sessionUserId, tokenTenant);

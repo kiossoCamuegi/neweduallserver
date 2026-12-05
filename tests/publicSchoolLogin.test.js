@@ -7,6 +7,7 @@ const test = require("node:test");
 const {
   instituteAvailability,
   normalizeInstituteCode,
+  resolveLoginTenant,
 } = require("../auth/loginTenant");
 const { publicBranding } = require("../Controllers/PublicSchoolBranding");
 
@@ -62,6 +63,20 @@ test("resolver usa a sessão quando não há tenant explícito no Host", () => {
   assert.match(resolver, /eduall_user_session_curentinstitute/);
   assert.match(resolver, /row = await findTenantByCode\(sessionInstituteCode\)/);
   assert.match(resolver, /source = row \? "session" : "session"/);
+});
+
+test("login no domínio central não reutiliza o tenant de uma sessão anterior", async () => {
+  const resolution = await resolveLoginTenant({
+    tenant: { source: "session", instituteCode: "DEV-ESCOLA-B" },
+    session: {
+      user: { eduall_user_session_curentinstitute: "DEV-ESCOLA-B" },
+    },
+  });
+  assert.deepEqual(resolution, {
+    source: "missing",
+    row: null,
+    availability: "not_found",
+  });
 });
 
 test("contexto com cookies não é cacheável publicamente", () => {

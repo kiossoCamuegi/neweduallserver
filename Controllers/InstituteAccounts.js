@@ -192,6 +192,147 @@ const GetInstituteUserAccounts = async (req, res) => {
   }
 };
 
+const GetInstituteUserAccountsPage = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const offset = (page - 1) * limit;
+    const search = String(req.query.search || "").trim().slice(0, 120);
+    const app = String(req.query.app || "").trim().slice(0, 80);
+
+    const conditions = [
+      "eduall_system_accounts.ed_system_account_institute_code = ?",
+      "COALESCE(eduall_employees.ed_employee_deleted, 0) = 0",
+    ];
+    const params = [instituteCode];
+    if (search) {
+      conditions.push(`(
+        eduall_employees.ed_employee_name LIKE ?
+        OR eduall_system_accounts.ed_system_account_name LIKE ?
+        OR eduall_employees.ed_employee_email LIKE ?
+        OR eduall_system_accounts.ed_system_account_app_type LIKE ?
+      )`);
+      params.push(...Array.from({ length: 4 }, () => `%${search}%`));
+    }
+    if (app) {
+      conditions.push("eduall_system_accounts.ed_system_account_app_type = ?");
+      params.push(app);
+    }
+    const where = conditions.join(" AND ");
+    const from = `
+      FROM eduall_system_accounts
+      LEFT JOIN eduall_employees
+        ON eduall_system_accounts.ed_system_account_employee = eduall_employees.ed_employee_id
+      WHERE ${where}
+    `;
+    const sortMap = {
+      number: "eduall_system_accounts.ed_system_account_id",
+      name: "eduall_employees.ed_employee_name",
+      username: "eduall_system_accounts.ed_system_account_name",
+      email: "eduall_employees.ed_employee_email",
+      app: "eduall_system_accounts.ed_system_account_app_type",
+      active: "eduall_system_accounts.ed_system_account_deleted",
+    };
+    const sortColumn = sortMap[String(req.query.sort || "name")] || sortMap.name;
+    const order = String(req.query.order || "asc").toLowerCase() === "desc" ? "DESC" : "ASC";
+
+    const [countRows, rows] = await Promise.all([
+      ExecuteQuery(
+        res,
+        `SELECT COUNT(*) AS total ${from}`,
+        params,
+        true,
+        { db: "eduall_system_accounts", type: "select", data: req }
+      ),
+      ExecuteQuery(
+        res,
+        `SELECT
+           eduall_system_accounts.*,
+           eduall_employees.ed_employee_id,
+           eduall_employees.ed_employee_name,
+           eduall_employees.ed_employee_picture,
+           eduall_employees.ed_employee_email
+         ${from}
+         ORDER BY ${sortColumn} ${order}, eduall_system_accounts.ed_system_account_id ASC
+         LIMIT ${limit} OFFSET ${offset}`,
+        params,
+        true,
+        { db: "eduall_system_accounts", type: "select", data: req }
+      ),
+    ]);
+
+    const total = Number(countRows?.[0]?.total || 0);
+    return res.status(200).json({
+      data: rows || [],
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      msg: "Não foi possível listar as contas de utilizadores.",
+      error: error.message,
+    });
+  }
+};
+
+const GetInstituteUserAccountsSummary = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const search = String(req.query.search || "").trim().slice(0, 120);
+    const conditions = [
+      "eduall_system_accounts.ed_system_account_institute_code = ?",
+      "COALESCE(eduall_employees.ed_employee_deleted, 0) = 0",
+    ];
+    const params = [instituteCode];
+    if (search) {
+      conditions.push(`(
+        eduall_employees.ed_employee_name LIKE ?
+        OR eduall_system_accounts.ed_system_account_name LIKE ?
+        OR eduall_employees.ed_employee_email LIKE ?
+        OR eduall_system_accounts.ed_system_account_app_type LIKE ?
+      )`);
+      params.push(...Array.from({ length: 4 }, () => `%${search}%`));
+    }
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT
+         COUNT(*) AS total,
+         SUM(CASE WHEN COALESCE(eduall_system_accounts.ed_system_account_deleted, 0) = 0 THEN 1 ELSE 0 END) AS active,
+         SUM(CASE WHEN COALESCE(eduall_system_accounts.ed_system_account_deleted, 0) <> 0 THEN 1 ELSE 0 END) AS inactive,
+         SUM(CASE
+           WHEN COALESCE(eduall_system_accounts.ed_system_account_deleted, 0) = 0
+            AND eduall_system_accounts.ed_system_account_app_type IN ('principal_portal', 'direction')
+           THEN 1 ELSE 0 END) AS direction
+       FROM eduall_system_accounts
+       LEFT JOIN eduall_employees
+         ON eduall_system_accounts.ed_system_account_employee = eduall_employees.ed_employee_id
+       WHERE ${conditions.join(" AND ")}`,
+      params,
+      true,
+      { db: "eduall_system_accounts", type: "select", data: req }
+    );
+    const row = rows?.[0] || {};
+    return res.status(200).json({
+      total: Number(row.total) || 0,
+      active: Number(row.active) || 0,
+      inactive: Number(row.inactive) || 0,
+      direction: Number(row.direction) || 0,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      msg: "Não foi possível calcular o resumo das contas.",
+      error: error.message,
+    });
+  }
+};
+
 /**
  * GET /eduallgetsinglesystemuseracccount/get/:ID
  * Devolve conta + acessos + apps atribuídas para um ID de system_account.
@@ -678,6 +819,8 @@ const DeleteUserInstituteAccount = async (req, res) => {
 module.exports = {
   RegisterInstituteUserAccount,
   GetInstituteUserAccounts,
+  GetInstituteUserAccountsPage,
+  GetInstituteUserAccountsSummary,
   GetSingleInstituteUserAccount,
   UpdateInstituteUserAccount,
   DeleteUserInstituteAccount,

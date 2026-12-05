@@ -179,11 +179,34 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       ed_user_account_password: "credencial-incorreta",
     },
   });
+  const crossSchoolUsername = await request({
+    host: hostB,
+    path: "/login",
+    method: "POST",
+    body: {
+      ed_user_account_email: adminA,
+      ed_user_account_password: password,
+    },
+  });
+  const crossSchoolEmail = await request({
+    host: hostB,
+    path: "/login",
+    method: "POST",
+    body: {
+      ed_user_account_email: "teacher@escola-a.test",
+      ed_user_account_password: password,
+    },
+  });
   assert.equal(unknownUser.status, 401);
   assert.equal(wrongPassword.status, 401);
+  assert.equal(crossSchoolUsername.status, 401);
+  assert.equal(crossSchoolEmail.status, 401);
   assert.equal(unknownUser.json.errorCode, "INVALID_CREDENTIALS");
   assert.equal(wrongPassword.json.errorCode, "INVALID_CREDENTIALS");
+  assert.equal(crossSchoolUsername.json.errorCode, "INVALID_CREDENTIALS");
+  assert.equal(crossSchoolEmail.json.errorCode, "INVALID_CREDENTIALS");
   assert.equal(unknownUser.json.msg, wrongPassword.json.msg);
+  assert.equal(crossSchoolUsername.json.msg, crossSchoolEmail.json.msg);
   const ignoredBodyTenant = await request({
     host: "localhost:3000",
     path: "/login",
@@ -194,10 +217,36 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       ed_user_account_password: password,
     },
   });
-  assert.equal(ignoredBodyTenant.status, 409, ignoredBodyTenant.text);
-  assert.equal(ignoredBodyTenant.json.errorCode, "TENANT_SUBDOMAIN_REQUIRED");
+  assert.equal(ignoredBodyTenant.status, 200, ignoredBodyTenant.text);
+  assert.ok(ignoredBodyTenant.json.accessToken);
+  assert.ok(ignoredBodyTenant.json.tenantHandoffToken);
   assert.equal(ignoredBodyTenant.json.tenant.instituteCode, "DEV-ESCOLA-A");
   assert.equal(ignoredBodyTenant.json.tenant.slug, "escola-a");
+  const rootCookie = cookieHeader(ignoredBodyTenant);
+
+  const tenantHandoff = await request({
+    host: hostA,
+    path: "/api/auth/tenant-handoff",
+    method: "POST",
+    body: { token: ignoredBodyTenant.json.tenantHandoffToken },
+  });
+  assert.equal(tenantHandoff.status, 200, tenantHandoff.text);
+  assert.ok(tenantHandoff.json.accessToken);
+  const tenantHandoffCookie = cookieHeader(tenantHandoff);
+  const tenantHandoffApi = await request({
+    host: hostA,
+    path: "/api/session/network-mode",
+    cookie: tenantHandoffCookie,
+  });
+  assert.equal(tenantHandoffApi.status, 200, tenantHandoffApi.text);
+  const replayedHandoff = await request({
+    host: hostA,
+    path: "/api/auth/tenant-handoff",
+    method: "POST",
+    body: { token: ignoredBodyTenant.json.tenantHandoffToken },
+  });
+  assert.equal(replayedHandoff.status, 401, replayedHandoff.text);
+  assert.equal(replayedHandoff.json.errorCode, "TENANT_HANDOFF_EXPIRED");
 
   const contextA = await request({
     host: hostA,
@@ -226,22 +275,31 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
       ed_user_account_password: password,
     },
   });
-  assert.equal(unknownHostLogin.status, 409, unknownHostLogin.text);
-  assert.equal(unknownHostLogin.json.errorCode, "TENANT_SUBDOMAIN_REQUIRED");
-  assert.equal(unknownHostLogin.json.tenant.slug, "escola-a");
+  assert.equal(unknownHostLogin.status, 404, unknownHostLogin.text);
+  assert.equal(unknownHostLogin.json.errorCode, "SCHOOL_NOT_FOUND");
   const rootAdminApi = await request({
     host: "localhost:3000",
-    path: "/eduallgetuseraccess/get/5",
-    cookie: cookieA,
+    path: "/api/session/network-mode",
+    cookie: rootCookie,
   });
-  assert.equal(rootAdminApi.status, 403);
-  assert.equal(rootAdminApi.json.code, "ADMIN_SUBDOMAIN_REQUIRED");
+  assert.equal(rootAdminApi.status, 403, rootAdminApi.text);
+  assert.equal(rootAdminApi.json.code, "TENANT_REQUIRED");
   const sessionContext = await request({
     host: "localhost:3000",
     path: "/api/public/tenant-context",
-    cookie: cookieA,
+    cookie: rootCookie,
   });
   assert.equal(sessionContext.status, 200);
+  assert.equal(sessionContext.json.status, "root");
+  assert.equal(sessionContext.json.tenant, null);
+  assert.equal(sessionContext.json.sessionTenant, null);
+  const rootTenantBranding = await request({
+    host: "localhost:3000",
+    path: "/api/tenant/branding",
+    cookie: rootCookie,
+  });
+  assert.equal(rootTenantBranding.status, 403, rootTenantBranding.text);
+  assert.equal(rootTenantBranding.json.code, "TENANT_REQUIRED");
   assert.match(sessionContext.headers["cache-control"], /private, no-store/);
   assert.match(sessionContext.headers.vary, /Cookie/);
   const teacherCookie = await loginEmail(
@@ -259,14 +317,14 @@ test("API real isola branding, sessão e IDs entre escolas", async () => {
     cookie: cookieA,
   });
   assert.equal(rootedToken.status, 200, rootedToken.text);
-  assert.equal(rootedToken.json.cr_institutecode, "DEV-ESCOLA-A");
+  assert.equal(rootedToken.json.data, null);
   const tokenBodyCannotSwitch = await request({
     host: "localhost:3000",
     path: "/token?instituteCode=DEV-ESCOLA-B",
     cookie: cookieA,
   });
   assert.equal(tokenBodyCannotSwitch.status, 200, tokenBodyCannotSwitch.text);
-  assert.equal(tokenBodyCannotSwitch.json.cr_institutecode, "DEV-ESCOLA-A");
+  assert.equal(tokenBodyCannotSwitch.json.data, null);
 
   const brandingA = await request({
     host: hostA,

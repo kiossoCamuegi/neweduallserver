@@ -98,6 +98,24 @@ function parseJson(value, fallback) {
   }
 }
 
+function publicAssetUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 2048) return null;
+  if (/^(images|assets|uploads|tenant-assets)\//i.test(raw)) return `/${raw}`;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:") return parsed.href;
+    if (parsed.protocol === "http:") {
+      parsed.protocol = "https:";
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 async function loadTenantBranding(instituteCode) {
   const [rows] = await DATABASE.query(
     `SELECT b.display_name,
@@ -118,7 +136,19 @@ async function loadTenantBranding(instituteCode) {
             b.font_urls_json,
             b.custom_css_variables_json,
             b.version,
-            i.ed_branding_version
+            i.ed_branding_version,
+            i.ed_institute_name,
+            i.ed_institute_type,
+            i.ed_institute_country,
+            i.ed_institute_address,
+            i.ed_institute_slogan,
+            i.ed_institute_phone1,
+            i.ed_institute_phone2,
+            i.ed_institute_email,
+            i.ed_institute_website,
+            i.ed_institute_state,
+            i.ed_institute_logo,
+            i.ed_logo_urlcloudinary
        FROM eduall_institutes i
        LEFT JOIN eduall_institute_branding b
          ON b.institute_code = i.ed_institute_code
@@ -128,15 +158,24 @@ async function loadTenantBranding(instituteCode) {
     [instituteCode]
   );
   const row = rows?.[0];
-  if (!row) return { branding: platformBranding, version: 0 };
+  if (!row) {
+    return { branding: platformBranding, institution: null, version: 0 };
+  }
   const cacheKey = `${instituteCode}:${row.version || row.ed_branding_version || 1}`;
   if (brandingCache.has(cacheKey)) return brandingCache.get(cacheKey);
 
-  const logoUrl = row.logo_url || platformBranding.logoUrl;
-  const compactLogoUrl = row.compact_logo_url || platformBranding.compactLogoUrl;
+  const legacyLogoUrl = publicAssetUrl(
+    row.ed_logo_urlcloudinary || row.ed_institute_logo
+  );
+  const logoUrl = row.logo_url || legacyLogoUrl || platformBranding.logoUrl;
+  const compactLogoUrl = row.compact_logo_url
+    || legacyLogoUrl
+    || platformBranding.compactLogoUrl;
   const result = {
     branding: {
-      displayName: row.display_name || platformBranding.displayName,
+      displayName: row.display_name
+        || row.ed_institute_name
+        || platformBranding.displayName,
       logoUrl,
       compactLogoUrl,
       horizontalLogoUrl: row.horizontal_logo_url || platformBranding.horizontalLogoUrl,
@@ -163,6 +202,19 @@ async function loadTenantBranding(instituteCode) {
         row.custom_css_variables_json,
         platformBranding.customCssVariables
       ),
+    },
+    institution: {
+      name: row.ed_institute_name || null,
+      typeCode: Number(row.ed_institute_type) || 0,
+      country: row.ed_institute_country || null,
+      address: row.ed_institute_address || null,
+      state: row.ed_institute_state || null,
+      slogan: row.ed_institute_slogan || null,
+      phone1: row.ed_institute_phone1 || null,
+      phone2: row.ed_institute_phone2 || null,
+      email: row.ed_institute_email || null,
+      website: row.ed_institute_website || null,
+      logoUrl: legacyLogoUrl,
     },
     version: Number(row.version || row.ed_branding_version || 1),
   };
@@ -262,6 +314,7 @@ async function resolveTenant(req) {
     source,
     status: "active",
     branding: branding.branding,
+    institution: branding.institution,
     brandingVersion: branding.version,
   };
 }

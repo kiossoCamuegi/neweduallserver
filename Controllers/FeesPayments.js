@@ -432,46 +432,36 @@ const GetFeepayments = async (req, res) => {
     const institute  = req.session.user.eduall_user_session_curentinstitute;
     const operatorId = req.session?.user?.eduall_user_session_ID;
 
-    const operator   = await getOperatorData(res, operatorId);
+    // O código da moeda de recurso é usado apenas quando o serviço associado
+    // não tem moeda. Resolver isto uma vez evita fazer JOIN com todas as
+    // moedas do instituto, que multiplicava as linhas da listagem.
+    const [operator, defaultCoinRows] = await Promise.all([
+      getOperatorData(res, operatorId),
+      ExecuteQuery(
+        res,
+        `SELECT ed_coin_code
+         FROM eduall_coins
+         WHERE ed_coin_institute_code = ?
+           AND COALESCE(ed_coin_deleted, 0) = 0
+         ORDER BY ed_coin_id
+         LIMIT 1`,
+        [institute],
+        true
+      ),
+    ]);
+    const defaultCoinCode = defaultCoinRows?.[0]?.ed_coin_code || "";
 
-    const query = `
-      SELECT
-        efp.*,
-        st.ed_student_id,
-        st.ed_student_name,
-        st.ed_student_code,
-        s.ed_service_id,
-        CASE
-          WHEN efp.ed_fee_payment_external_origin IS NOT NULL
-            OR efp.ed_fee_payment_invoiceCode LIKE 'IMP-%'
-          THEN 'Pag. de propinas (Importação)'
-          ELSE COALESCE(s.ed_service_title, 'Pag. de propinas (Importação)')
-        END AS ed_service_title,
-        c.ed_coin_code,
-        ua.ed_user_account_name AS operator_name,
-        ua.ed_user_account_id   AS operator_id,
-        (
-          SELECT JSON_ARRAYAGG(
-            JSON_OBJECT(
-              'id',          ex.ed_fee_additional_id,
-              'description', ex.description,
-              'amount',      ex.amount,
-              'created_at',  ex.created_at
-            )
-          )
-          FROM eduall_fee_additional_items ex
-          WHERE ex.invoice_code = efp.ed_fee_payment_invoiceCode
-            AND ex.institute_code = efp.ed_fee_payment_institute_code
-            AND COALESCE(ex.ed_fee_additional_deleted,0)=0
-        ) AS extras,
-        bc.ed_bordereau_original_value AS bordereau_original_value,
-        bc.ed_bordereau_used_value     AS bordereau_used_value,
-        (
-          SELECT COUNT(DISTINCT l.ed_bl_student_id)
-          FROM eduall_bordereau_usage_logs l
-          WHERE l.ed_bl_bordereau_number = efp.ed_fee_payment_bordereux
-            AND l.ed_bl_institute_code = efp.ed_fee_payment_institute_code
-        ) AS bordereau_student_count
+    const invoiceGroupExpression =
+      "COALESCE(NULLIF(efp.ed_fee_payment_invoiceCode, ''), CONCAT('__PAYMENT__', efp.ed_fee_payment_id))";
+    const serviceExpression = `
+      CASE
+        WHEN efp.ed_fee_payment_external_origin IS NOT NULL
+          OR efp.ed_fee_payment_invoiceCode LIKE 'IMP-%'
+        THEN 'Pag. de propinas (Importação)'
+        ELSE COALESCE(s.ed_service_title, 'Pag. de propinas (Importação)')
+      END
+    `;
+    const filterJoins = `
       FROM eduall_fees_payments efp
       LEFT JOIN eduall_students st
         ON efp.ed_fee_payment_student = st.ed_student_id
@@ -479,23 +469,186 @@ const GetFeepayments = async (req, res) => {
       LEFT JOIN eduall_services s
         ON efp.ed_fee_payment_service = s.ed_service_id
         AND s.ed_service_deleted = 0
-      LEFT JOIN eduall_coins c
-        ON c.ed_coin_institute_code = ?
-      LEFT JOIN eduall_user_accounts ua
-        ON ua.ed_user_account_id = ?
-        AND ua.ed_user_account_deleted = 0
+    `;
+    const joins = `
+      FROM eduall_fees_payments efp
+      LEFT JOIN eduall_students st
+        ON efp.ed_fee_payment_student = st.ed_student_id
+        AND st.ed_student_deleted = 0
+      LEFT JOIN eduall_services s
+        ON efp.ed_fee_payment_service = s.ed_service_id
+        AND s.ed_service_deleted = 0
+      LEFT JOIN eduall_coins sc
+        ON sc.ed_coin_id = s.ed_service_coin
+        AND COALESCE(sc.ed_coin_deleted, 0) = 0
+      LEFT JOIN (
+        SELECT
+          invoice_code,
+          institute_code,
+          JSON_ARRAYAGG(
+            JSON_OBJECT(
+              'id',          ed_fee_additional_id,
+              'description', description,
+              'amount',      amount,
+              'created_at',  created_at
+            )
+          ) AS extras
+        FROM eduall_fee_additional_items
+        WHERE COALESCE(ed_fee_additional_deleted, 0) = 0
+        GROUP BY invoice_code, institute_code
+      ) extra_data
+        ON extra_data.invoice_code = efp.ed_fee_payment_invoiceCode
+        AND extra_data.institute_code = efp.ed_fee_payment_institute_code
+      LEFT JOIN (
+        SELECT
+          ed_bl_bordereau_number,
+          ed_bl_institute_code,
+          COUNT(DISTINCT ed_bl_student_id) AS student_count
+        FROM eduall_bordereau_usage_logs
+        GROUP BY ed_bl_bordereau_number, ed_bl_institute_code
+      ) bordereau_data
+        ON bordereau_data.ed_bl_bordereau_number = efp.ed_fee_payment_bordereux
+        AND bordereau_data.ed_bl_institute_code = efp.ed_fee_payment_institute_code
       LEFT JOIN eduall_bordereau_control bc
         ON bc.ed_bordereau_number = efp.ed_fee_payment_bordereux
         AND bc.ed_bordereau_institute_code = efp.ed_fee_payment_institute_code
         AND COALESCE(bc.ed_bordereau_deleted,0) = 0
-      WHERE efp.ed_fee_payment_deleted = 0
-        AND efp.ed_fee_payment_institute_code = ?
-      ORDER BY efp.ed_fee_payment_registerDate DESC
     `;
+    const search = String(req.query.search || "").trim().slice(0, 120);
+    const searchClause = search
+      ? `AND (
+          st.ed_student_name LIKE ?
+          OR st.ed_student_code LIKE ?
+          OR efp.ed_fee_payment_invoiceCode LIKE ?
+          OR ${serviceExpression} LIKE ?
+          OR efp.ed_fee_payment_bank LIKE ?
+          OR efp.ed_fee_payment_bordereux LIKE ?
+          OR efp.ed_fee_payment_external_origin LIKE ?
+        )`
+      : "";
+    const searchParams = search
+      ? Array.from({ length: 7 }, () => `%${search}%`)
+      : [];
+    const filterParams = [institute, ...searchParams];
+    const selectList = `
+      SELECT
+        efp.*,
+        st.ed_student_id,
+        st.ed_student_name,
+        st.ed_student_code,
+        s.ed_service_id,
+        ${serviceExpression} AS ed_service_title,
+        ${invoiceGroupExpression} AS ed_fee_payment_invoiceKey,
+        COALESCE(sc.ed_coin_code, ?) AS ed_coin_code,
+        extra_data.extras,
+        bc.ed_bordereau_original_value AS bordereau_original_value,
+        bc.ed_bordereau_used_value     AS bordereau_used_value,
+        COALESCE(bordereau_data.student_count, 0) AS bordereau_student_count
+      ${joins}
+    `;
+    const paginationRequested =
+      req.query.page !== undefined ||
+      req.query.limit !== undefined ||
+      String(req.query.grouped || "") === "1";
 
-    const rows = await ExecuteQuery(res, query, [institute, operatorId, institute], true, {
-      db: "eduall_fees_payments", type: "select", data: req
-    });
+    let rows;
+    let meta = null;
+
+    if (paginationRequested) {
+      const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+      const limit = Math.min(
+        100,
+        Math.max(1, Number.parseInt(req.query.limit, 10) || 25)
+      );
+      const offset = (page - 1) * limit;
+      const sortMap = {
+        invoiceN: invoiceGroupExpression,
+        student: "MAX(st.ed_student_name)",
+        service: `MAX(${serviceExpression})`,
+        month: "MAX(efp.ed_fee_payment_month)",
+        price: "MAX(efp.ed_fee_payment_price)",
+        total: "MAX(efp.ed_fee_payment_price)",
+        origin: "MAX(efp.ed_fee_payment_external_origin)",
+        bank: "MAX(efp.ed_fee_payment_bank)",
+        bordereau: "MAX(efp.ed_fee_payment_bordereux)",
+        date: "MAX(efp.ed_fee_payment_registerDate)",
+      };
+      const sortExpression =
+        sortMap[String(req.query.sort || "date")] ||
+        sortMap.date;
+      const sortOrder =
+        String(req.query.order || "desc").toLowerCase() === "asc"
+          ? "ASC"
+          : "DESC";
+
+      const [countRows, invoiceRows] = await Promise.all([
+        ExecuteQuery(
+          res,
+          `SELECT COUNT(DISTINCT ${invoiceGroupExpression}) AS total
+           ${filterJoins}
+           WHERE efp.ed_fee_payment_deleted = 0
+             AND efp.ed_fee_payment_institute_code = ?
+             ${searchClause}`,
+          filterParams,
+          true,
+          { db: "eduall_fees_payments", type: "select", data: req }
+        ),
+        ExecuteQuery(
+          res,
+          `SELECT ${invoiceGroupExpression} AS invoice_group
+           ${filterJoins}
+           WHERE efp.ed_fee_payment_deleted = 0
+             AND efp.ed_fee_payment_institute_code = ?
+             ${searchClause}
+           GROUP BY invoice_group
+           ORDER BY ${sortExpression} ${sortOrder}, invoice_group ASC
+           LIMIT ${limit} OFFSET ${offset}`,
+          filterParams,
+          true,
+          { db: "eduall_fees_payments", type: "select", data: req }
+        ),
+      ]);
+
+      const invoiceCodes = (invoiceRows || []).map((row) => row.invoice_group);
+      if (invoiceCodes.length) {
+        const placeholders = invoiceCodes.map(() => "?").join(",");
+        rows = await ExecuteQuery(
+          res,
+          `${selectList}
+           WHERE efp.ed_fee_payment_deleted = 0
+             AND efp.ed_fee_payment_institute_code = ?
+             AND ${invoiceGroupExpression} IN (${placeholders})
+           ORDER BY efp.ed_fee_payment_registerDate DESC`,
+          [defaultCoinCode, institute, ...invoiceCodes],
+          true,
+          { db: "eduall_fees_payments", type: "select", data: req }
+        );
+      } else {
+        rows = [];
+      }
+
+      const total = Number(countRows?.[0]?.total || 0);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      meta = {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1,
+      };
+    } else {
+      rows = await ExecuteQuery(
+        res,
+        `${selectList}
+         WHERE efp.ed_fee_payment_deleted = 0
+           AND efp.ed_fee_payment_institute_code = ?
+         ORDER BY efp.ed_fee_payment_registerDate DESC`,
+        [defaultCoinCode, institute],
+        true,
+        { db: "eduall_fees_payments", type: "select", data: req }
+      );
+    }
 
     const enrichedRows = rows.map(row => ({
       ...row,
@@ -503,7 +656,7 @@ const GetFeepayments = async (req, res) => {
       operator_id: operator?.id   || null,
     }));
 
-    res.status(200).json(enrichedRows);
+    res.status(200).json(meta ? { data: enrichedRows, meta } : enrichedRows);
   } catch (error) {
     res.status(500).json({ success: false, message: "Falha ao buscar os pagamentos de taxa!", error: error.message });
   }

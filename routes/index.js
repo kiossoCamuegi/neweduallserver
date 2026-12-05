@@ -78,7 +78,9 @@ const { GetQuarterlyNotes, GetsingleQuarterlyNote, GetsingleQuarterlyNotebYQrtSu
 const { GetSingleInstitute, InstituteUpdate, uploadInstituteLogo, GetSingleInstituteByCode, GetCurrentInstituteByCode, GetCurentLicence, GetInstitutes, EduallSearchInstitutes, RegisterInstitute, GetAllRegisteredInstitutes } = require("../Controllers/Institutes");
 const { FineDelete, FineUpdate, GetFines, GetSingleFine, GetSingleFineByService, RegisterFine } = require("../Controllers/Fines");
 const RefreshToken = require("../Controllers/RefreshToken");
+const TenantSessionHandoff = require("../Controllers/TenantSessionHandoff");
 const { clearRefreshCookie } = require("../auth/sessionTokens");
+const { clearLastAdminTenant } = require("../auth/adminTenantCookie");
 const { GetJobTitles, GetSingleJobTitle } = require("../Controllers/JobTitles");
 const { GetSingleTeacherSubject, GetTeacherSubjects, RegisterTeacherSubject, TeacherSubjectDelete, GetSingleTeacherSubjectById, GetTeacherSubjectsData, UpdateTeacherSubject } = require("../Controllers/TeacherSubject");
 const { GetStudentAttendance, GetStudentAttendanceByTeacher, GetStudentAttendanceByTeacherAndClassSub, GetSingleStudentAttendance, GetAllStudentAttendance, RegisterStudentAttendance, StudentAttendanceDelete, StudentAttendanceUpdate, CheckExistentSingleStudentAttendance, GetStudentAttendanceByClassSubStuQrt } = require("../Controllers/StudentAttendance");
@@ -97,7 +99,7 @@ const { GetSingleUserChilds, ChewckSingleUserChilds, RegisterUserChilds, GetPare
 const { RegisteraDS, addAlbum } = require("../Controllers/Ads");
 const { RegisterStudentExamCalendar, GetExamsCalendar, GetExamsCalendarByClass, UpdateStudentExamCalendar, DeleteStudentExamCalendar, GetSingleExamCalendar } = require("../Controllers/StudentExamsCalendar");
 const { RegisterEnrollment, GetEnrolledStudents, EnrolledStudentDelete, GetSingleEnrolledStudent, GetSingleEnrolledStudentByCode, EnrolledStudentUpdate } = require("../Controllers/Enrollments");
-const { RegisterInstituteUserAccount, GetInstituteUserAccounts, GetSingleInstituteUserAccount, DeleteUserInstituteAccount, UpdateInstituteUserAccount } = require("../Controllers/InstituteAccounts");
+const { RegisterInstituteUserAccount, GetInstituteUserAccounts, GetInstituteUserAccountsPage, GetInstituteUserAccountsSummary, GetSingleInstituteUserAccount, DeleteUserInstituteAccount, UpdateInstituteUserAccount } = require("../Controllers/InstituteAccounts");
 const SendEmailMessage = require("../Controllers/SendEmailMessage");
 const { RegisterPublication, GetPostsForCurrentUser, GetCurrentUserPosts, GetUserPostsByContacts } = require("../Controllers/Posts");
 const { UpdateCurrentUserInstitute, GetCurrentUserData, UpdateNetworkMode, GetCurrentNetworkMode } = require("../Controllers/GetCurrentUserData");
@@ -144,7 +146,11 @@ const { DeleteSale, GetSingleSale, RegisterSale, GetProductSales } = require("..
 const InvoiceController = require("../Functions/CreateInvoiceCode");
 const { generateSAFT } = require("../Functions/CreateSaftFiles");
 const { GetBookCollections, RegisterBookCollection, GetSingleBookCollection, BookCollectionDelete, BookCollectionUpdate } = require("../Controllers/BooksCollection");
-const { GetAllAuditActionsByInstitute } = require("../Controllers/Auditory");
+const {
+  GetAllAuditActionsByInstitute,
+  GetInstitutionAuditPage,
+  GetInstitutionAuditSummary,
+} = require("../Controllers/Auditory");
 const {
   RequirePrincipalPortalAccess,
   GetDashboardSummary,
@@ -475,6 +481,8 @@ router.get('/eduallsearchusers/search/:TEXT', VerifyToken,  SearchUsers);
 router.get('/eduallgetuseraccess/get/:ID', VerifyToken,  GetUserAccounAccess);
 router.get('/eduallgetsinglesystemuseracccount/get/:ID', VerifyToken,  GetSingleInstituteUserAccount);
 router.get('/eduallinstituteuseraccountsget/get', VerifyToken, GetInstituteUserAccounts);
+router.get('/eduallinstituteuseraccounts/page/get', VerifyToken, GetInstituteUserAccountsPage);
+router.get('/eduallinstituteuseraccounts/summary/get', VerifyToken, GetInstituteUserAccountsSummary);
 
 
 
@@ -506,6 +514,7 @@ router.delete('/filemanager/delete',             VerifyToken, DeleteItems);
 // Rotas POST, PUT, DELETE (sem cache)
 router.post('/eduallusersaccountsignup/post', RegisterUserAccount);
 router.post('/login', loginIpLimiter, loginCodeLimiter, Login);
+router.post('/api/auth/tenant-handoff', loginIpLimiter, TenantSessionHandoff);
 router.post('/google-auth', GoogleAuth);
 router.post('/eduallpasswordupdate', UpdateUserPassword);
 router.put('/eduallchnagecurrentuserpassword/update', VerifyToken, ResetUserPasswordWhileLoggedin);
@@ -531,6 +540,7 @@ router.delete('/logout', (req, res, next) => {
     if (err) return res.status(500).json({ msg: "Error during logout." });
     res.clearCookie("connect.sid", { path: "/" });
     clearRefreshCookie(res);
+    clearLastAdminTenant(req, res);
     return res.json({ msg: "Logged out successfully." });
   });
 });
@@ -1669,6 +1679,8 @@ router.get("/eduall_mn_getstatebycountry/get/:ID", VerifyToken, GetStatesByCount
 //////////////////////
  
 router.get("/eduallgetcurrentinstituteauditory/get", VerifyToken, GetAllAuditActionsByInstitute); 
+router.get("/eduallauditory/page/get", VerifyToken, GetInstitutionAuditPage);
+router.get("/eduallauditory/summary/get", VerifyToken, GetInstitutionAuditSummary);
 
 router.get("/api/principal-portal/dashboard/summary", VerifyToken, RequirePrincipalPortalAccess, GetDashboardSummary);
 router.get("/api/principal-portal/goals", VerifyToken, RequirePrincipalPortalAccess, GetGoals);

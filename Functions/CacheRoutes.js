@@ -199,7 +199,7 @@ class SQLiteAdapter {
     );
     return rows.map((r) => r.ed_key);
   }
-
+ 
   async countAndSize() {
     const row = await this.db.get(
       'SELECT COUNT(*) AS count, SUM(ed_size_bytes) AS total_bytes FROM eduall_cache_data'

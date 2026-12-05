@@ -127,6 +127,10 @@ const fetchUserAccessAndApps = async (accountId, employeeId, instituteCode, dedi
 // ─── Controller ───────────────────────────────────────────────
 const RefreshToken = async (req, res) => {
   try {
+    if (!["host", "subdomain"].includes(req.tenant?.source)) {
+      return res.status(200).json({ data: null });
+    }
+
     if (!req.session?.user) {
       return res.status(200).json({ data: null });
     }
