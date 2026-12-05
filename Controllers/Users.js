@@ -688,7 +688,6 @@ const SQL_EMPLOYEE = `
 const DASHBOARD_MENUS = [
   { key: "ed_user_access_myinstitute",     id: "myinstitute",     label: "A Minha Instituição" },
   { key: "ed_user_access_secretary",       id: "secretary",       label: "Secretaria" },
-  { key: "ed_user_access_administration",  id: "administration",  label: "Administração" },
   { key: "ed_user_access_finances",        id: "finances",        label: "Finanças" },
   { key: "ed_user_access_pedagogicalarea", id: "pedagogicalarea", label: "Área Pedagógica" },
   { key: "ed_user_access_transportation",  id: "transportation",  label: "Transportes" },

@@ -1,13 +1,22 @@
 "use strict";
 
 const { DATABASE } = require("../config/Database");
+const { permissionActionAllowed } = require("../auth/accessPermissions");
 
 const PERMISSION_RULES = Object.freeze({
-  "branding.manage": (access) => (
-    Number(access.ed_user_access_configuration) === 1
-    || Number(access.ed_user_access_myinstitute) === 1
-    || Number(access.ed_user_access_administration) === 1
-  ),
+  "branding.manage": (access) => {
+    const candidates = [];
+    if (
+      Number(access.ed_user_access_configuration) === 1
+      || Number(access.ed_user_access_administration) === 1
+    ) candidates.push("settings");
+    if (Number(access.ed_user_access_myinstitute) === 1) {
+      candidates.push("institute");
+    }
+    return candidates.some((moduleId) => (
+      permissionActionAllowed(access, moduleId, "edit")
+    ));
+  },
 });
 
 function RequirePermission(permission) {

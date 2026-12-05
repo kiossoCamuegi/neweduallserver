@@ -1,6 +1,14 @@
 /// contas de acessos ao dashboard + apps internas
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const {
+  ensureAccessPermissionsColumn,
+  getAccessMenuCatalog,
+  getGranularPermissions,
+  permissionsToLegacyColumns,
+  serializePermissions,
+} = require("../auth/accessPermissions");
+const { clearAccessCache } = require("../services/accessControl");
 
 // ─── Apps internas disponíveis ────────────────────────────────────────────────
 // Partilhado com o UnifiedAccountRegister — mantém a mesma estrutura
@@ -339,6 +347,7 @@ const GetInstituteUserAccountsSummary = async (req, res) => {
  */
 const GetSingleInstituteUserAccount = async (req, res) => {
   try {
+    await ensureAccessPermissionsColumn(res, req);
     const CODE = req.session.user.eduall_user_session_curentinstitute;
     const { ID } = req.params;
 
@@ -372,11 +381,131 @@ const GetSingleInstituteUserAccount = async (req, res) => {
       req, res
     );
 
-    res.status(200).json([{ ...account, assignedApps }]);
+    res.status(200).json([{
+      ...account,
+      permissions: getGranularPermissions(account),
+      assignedApps,
+    }]);
   } catch (error) {
     res.status(500).json({
       success: false,
       message: "Erro ao buscar conta de usuário do instituto!",
+      error: error.message,
+    });
+  }
+};
+
+const GetAccessMenuCatalog = async (req, res) => {
+  return res.status(200).json({ success: true, data: getAccessMenuCatalog() });
+};
+
+const UpdateAccountPermissions = async (req, res) => {
+  try {
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const accountId = String(req.params.id || "").trim();
+    if (!accountId) {
+      return res.status(400).json({ success: false, msg: "Conta inválida." });
+    }
+
+    const accounts = await ExecuteQuery(
+      res,
+      `SELECT ed_system_account_userid
+         FROM eduall_system_accounts
+        WHERE ed_system_account_id = ?
+          AND ed_system_account_institute_code = ?
+          AND ed_system_account_deleted = 0
+        LIMIT 1`,
+      [accountId, instituteCode],
+      true,
+      { db: "eduall_system_accounts", type: "select", data: req }
+    );
+    const account = accounts?.[0];
+    if (!account) {
+      return res.status(404).json({ success: false, msg: "Conta não encontrada." });
+    }
+
+    await ensureAccessPermissionsColumn(res, req);
+    const serialized = serializePermissions(req.body?.permissions);
+    const legacy = permissionsToLegacyColumns(req.body?.permissions);
+    const accessPortal = Number(req.body?.access_portal) === 1 ? 1 : 0;
+    const existing = await ExecuteQuery(
+      res,
+      `SELECT ed_user_access_id
+         FROM eduall_user_access
+        WHERE ed_user_access_usercode = ?
+          AND ed_user_access_institute_code = ?
+        LIMIT 1`,
+      [accountId, instituteCode],
+      true,
+      { db: "eduall_user_access", type: "select", data: req }
+    );
+
+    const values = [
+      legacy.ed_user_access_myinstitute,
+      legacy.ed_user_access_secretary,
+      legacy.ed_user_access_configuration,
+      legacy.ed_user_access_finances,
+      legacy.ed_user_access_pedagogicalarea,
+      legacy.ed_user_access_transportation,
+      legacy.ed_user_access_library,
+      accessPortal,
+      0,
+      serialized,
+    ];
+
+    if (existing?.length) {
+      await ExecuteQuery(
+        res,
+        `UPDATE eduall_user_access
+            SET ed_user_access_myinstitute = ?,
+                ed_user_access_secretary = ?,
+                ed_user_access_configuration = ?,
+                ed_user_access_finances = ?,
+                ed_user_access_pedagogicalarea = ?,
+                ed_user_access_transportation = ?,
+                ed_user_access_library = ?,
+                ed_user_access_portal = ?,
+                ed_user_access_administration = ?,
+                ed_user_access_permissions_json = ?
+          WHERE ed_user_access_id = ?`,
+        [...values, existing[0].ed_user_access_id],
+        false,
+        { db: "eduall_user_access", type: "update", data: req }
+      );
+    } else {
+      await ExecuteQuery(
+        res,
+        `INSERT INTO eduall_user_access (
+           ed_user_access_usercode, ed_user_access_myinstitute,
+           ed_user_access_secretary, ed_user_access_configuration,
+           ed_user_access_finances, ed_user_access_pedagogicalarea,
+           ed_user_access_transportation, ed_user_access_library,
+           ed_user_access_portal, ed_user_access_administration,
+           ed_user_access_permissions_json, ed_user_access_institute_code
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [accountId, ...values, instituteCode],
+        false,
+        { db: "eduall_user_access", type: "insert", data: req }
+      );
+    }
+
+    clearAccessCache(account.ed_system_account_userid, instituteCode);
+    await RegisterAuditAction({
+      session: req.session,
+      action: 2,
+      form: "Contas do sistema",
+      description: `Atualizou permissões granulares da conta ${accountId}`,
+    }).catch(() => {});
+
+    return res.status(200).json({
+      success: true,
+      msg: "Permissões atualizadas com sucesso.",
+      permissions: JSON.parse(serialized),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      msg: "Não foi possível atualizar as permissões.",
       error: error.message,
     });
   }
@@ -500,7 +629,7 @@ const RegisterInstituteUserAccount = async (req, res) => {
     const {
       user_account_employee,
       access_pedagogy, access_myinstitute, access_portal, access_secretary,
-      access_configuration, access_finances, access_administration,
+      access_configuration, access_finances, access_administration = 0,
       access_library, access_transportation,
       apps = [],
     } = req.body;
@@ -652,7 +781,7 @@ const UpdateInstituteUserAccount = async (req, res) => {
     const { ID } = req.params;
     const {
       access_pedagogy, access_myinstitute, access_portal, access_secretary,
-      access_configuration, access_finances, access_administration,
+      access_configuration, access_finances, access_administration = 0,
       access_library, access_transportation,
       apps, // undefined = não alterar apps; [] = remover todas; ["library"] = manter só esta
     } = req.body;
@@ -828,4 +957,6 @@ module.exports = {
   GetAvailableApps,
   GetEmployeeAppAccounts,
   DeleteAppAccount,
+  GetAccessMenuCatalog,
+  UpdateAccountPermissions,
 };

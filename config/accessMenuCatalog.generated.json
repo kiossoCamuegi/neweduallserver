@@ -1,0 +1,1622 @@
+{
+  "version": 1,
+  "actions": [
+    "view",
+    "create",
+    "edit",
+    "delete",
+    "export",
+    "approve"
+  ],
+  "roles": {
+    "viewer": [
+      "view"
+    ],
+    "operator": [
+      "view",
+      "create",
+      "edit",
+      "export"
+    ],
+    "manager": [
+      "view",
+      "create",
+      "edit",
+      "delete",
+      "export",
+      "approve"
+    ]
+  },
+  "modules": [
+    {
+      "id": "institute",
+      "labelKey": "settings.newAccount.modules.myInstitute"
+    },
+    {
+      "id": "secretary",
+      "labelKey": "settings.newAccount.modules.secretary"
+    },
+    {
+      "id": "settings",
+      "labelKey": "settings.newAccount.modules.configuration"
+    },
+    {
+      "id": "finance",
+      "labelKey": "settings.newAccount.modules.finances"
+    },
+    {
+      "id": "pedagogy",
+      "labelKey": "settings.newAccount.modules.pedagogy"
+    },
+    {
+      "id": "transport",
+      "labelKey": "settings.newAccount.modules.transportation"
+    },
+    {
+      "id": "library",
+      "labelKey": "settings.newAccount.modules.library"
+    }
+  ],
+  "menus": [
+    {
+      "id": "/alerts_automation",
+      "path": "/alerts_automation",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.alertasAutomaticos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/CashDeposit",
+      "path": "/CashDeposit",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.depositoEmCaixa",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/cashoutflow",
+      "path": "/cashoutflow",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.saidasDeCaixa",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/ConfigurateTx",
+      "path": "/ConfigurateTx",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.configurarTaxasImpostos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Dailymovimment",
+      "path": "/Dailymovimment",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.movimentoDiario",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/DashboardFinance",
+      "path": "/DashboardFinance",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.dashboardFinanceiro",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/definecoins",
+      "path": "/definecoins",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.definirMoedaDaInstituicao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/expenses",
+      "path": "/expenses",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.despesasDaInstituicao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/extracts",
+      "path": "/extracts",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.extratos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/feedebstreportsprint/:id",
+      "path": "/feedebstreportsprint/:id",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.imprimirRelatorioDeDevedores",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/feespayments",
+      "path": "/feespayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagarPropinas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/fineprices",
+      "path": "/fineprices",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.definirPrecoDeMulta",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/generalpayments",
+      "path": "/generalpayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagamentosGeraisSaft",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/invoicespage",
+      "path": "/invoicespage",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.faturacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/invoicing",
+      "path": "/invoicing",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.faturacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/InvoicingReportPrint",
+      "path": "/InvoicingReportPrint",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.imprimirRelatorioDeFaturacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/iva_and_discounts",
+      "path": "/iva_and_discounts",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.ivaDescontos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/listdebts",
+      "path": "/listdebts",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.listagemDeDevedores",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/listfeedebts",
+      "path": "/listfeedebts",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.devedoresDePropinas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/listpayments",
+      "path": "/listpayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagamentosDeServicos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/listtransportdebts",
+      "path": "/listtransportdebts",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.devedoresDoTransporte",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/new_product",
+      "path": "/new_product",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.registroDeProdutos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/oldpayments",
+      "path": "/oldpayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagamentosAntigos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/paidservices",
+      "path": "/paidservices",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.servicosPagos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/payable_and_receivable",
+      "path": "/payable_and_receivable",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.contasAPagarEReceber",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pointofsales_dashboard",
+      "path": "/pointofsales_dashboard",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.posDashboard",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pointofsales_newproduct",
+      "path": "/pointofsales_newproduct",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.posNovoProduto",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pointofsales_salles",
+      "path": "/pointofsales_salles",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.posVendasPainel",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/product_categories",
+      "path": "/product_categories",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.categoriaDeProdutos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/sales_list",
+      "path": "/sales_list",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.vendasEfetuadas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/servicepaymentreport/:id",
+      "path": "/servicepaymentreport/:id",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.relatorioDePagamentoDeServicos",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/servicepayments",
+      "path": "/servicepayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagamentoDeServicos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/start_salles",
+      "path": "/start_salles",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.efetuarVendas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/student_transport_payment_print_invoice/:id",
+      "path": "/student_transport_payment_print_invoice/:id",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.faturaTransportePrint",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/student_tuition_payment_print_invoice/:id",
+      "path": "/student_tuition_payment_print_invoice/:id",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.faturaPropinasPrint",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/student_tuition_payment_print/:id",
+      "path": "/student_tuition_payment_print/:id",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.comprovativoDePagamentoPropinas",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/studenttuition",
+      "path": "/studenttuition",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.propinasAluno",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/transportpayments",
+      "path": "/transportpayments",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.pagarTransporteEscolar",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/transporttuition",
+      "path": "/transporttuition",
+      "module": "finance",
+      "labelKey": "layout.routeLabels.propinaDeTransporte",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/about_institute",
+      "path": "/about_institute",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.sobreAMinhaInstituicao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createnacionality",
+      "path": "/Createnacionality",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarNacionalidade",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createperiod",
+      "path": "/Createperiod",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarPeriodo",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createstatus",
+      "path": "/Createstatus",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarStatusDoEstudante",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createtypeofservice",
+      "path": "/Createtypeofservice",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarTipoDeServico",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/employees",
+      "path": "/employees",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.listaDeFuncionarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/New_academic_year",
+      "path": "/New_academic_year",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarAnosAcademicos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/New_class",
+      "path": "/New_class",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.adicionarTurmasNovas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/New_classroom",
+      "path": "/New_classroom",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.registrarSalas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/new_employee",
+      "path": "/new_employee",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.cadastrarFuncionarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/newacademiclevel",
+      "path": "/newacademiclevel",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarClasse",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewCicle",
+      "path": "/NewCicle",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.adicionarNovosCiclos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewCourse",
+      "path": "/NewCourse",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.registrarCurso",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/newfaculty",
+      "path": "/newfaculty",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarFaculdade",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewJobtitle",
+      "path": "/NewJobtitle",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.novoCargo",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Newmn",
+      "path": "/Newmn",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.novoMunicipio",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/newprovider",
+      "path": "/newprovider",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.registrarFornecedor",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Newprovince",
+      "path": "/Newprovince",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.novaProvincia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewSchoolsOfProvenance",
+      "path": "/NewSchoolsOfProvenance",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarEscolasDeProveniencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewService",
+      "path": "/NewService",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.cadastrarServicos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Subjects",
+      "path": "/Subjects",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.registrarDisciplinas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Timing",
+      "path": "/Timing",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.criarHorarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/updateemployee/:id",
+      "path": "/updateemployee/:id",
+      "module": "institute",
+      "labelKey": "layout.routeLabels.atualizarFuncionario",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/library_books",
+      "path": "/library_books",
+      "module": "library",
+      "labelKey": "layout.routeLabels.listaDosLivros",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_books_grid",
+      "path": "/library_books_grid",
+      "module": "library",
+      "labelKey": "layout.routeLabels.gradeDeLivros",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_books_to_receive",
+      "path": "/library_books_to_receive",
+      "module": "library",
+      "labelKey": "layout.routeLabels.livrosADevolver",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_borrowbook",
+      "path": "/library_borrowbook",
+      "module": "library",
+      "labelKey": "layout.routeLabels.emprestarLivros",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_categories",
+      "path": "/library_categories",
+      "module": "library",
+      "labelKey": "layout.routeLabels.adicionarNovaCategoria",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_collections",
+      "path": "/library_collections",
+      "module": "library",
+      "labelKey": "layout.routeLabels.criarColecao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_inoutbooks",
+      "path": "/library_inoutbooks",
+      "module": "library",
+      "labelKey": "layout.routeLabels.graficoDeEmprestimoDeLivros",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_newtypeofbook",
+      "path": "/library_newtypeofbook",
+      "module": "library",
+      "labelKey": "layout.routeLabels.registrarTipoDeLivro",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_registerauthor",
+      "path": "/library_registerauthor",
+      "module": "library",
+      "labelKey": "layout.routeLabels.registrarAutores",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_registernewbook",
+      "path": "/library_registernewbook",
+      "module": "library",
+      "labelKey": "layout.routeLabels.cadastrarLivro",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_registerpublisher",
+      "path": "/library_registerpublisher",
+      "module": "library",
+      "labelKey": "layout.routeLabels.registrarEditora",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/library_registerrack",
+      "path": "/library_registerrack",
+      "module": "library",
+      "labelKey": "layout.routeLabels.adicionarPrateleira",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/classgrades",
+      "path": "/classgrades",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.miniPautaDoProfessor",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/ctt",
+      "path": "/ctt",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasIndividuais",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/curricularplan",
+      "path": "/curricularplan",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.planoCurricular",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Dashboard_exam",
+      "path": "/Dashboard_exam",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.dashboardDeExames",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/employeeattandance",
+      "path": "/employeeattandance",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.assiduidadeDeFuncionarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/exam_guidelines",
+      "path": "/exam_guidelines",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasDosExames",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Exams",
+      "path": "/Exams",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.exames",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/exams_calendar",
+      "path": "/exams_calendar",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.calendarioDeProvasDetalhado",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/ExamsList",
+      "path": "/ExamsList",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.listaDeExames",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/feature_notes",
+      "path": "/feature_notes",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasDoRecurso",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/generalagendaforthequarter",
+      "path": "/generalagendaforthequarter",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.pautaGeralDoTrimestre",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/generatecerticate",
+      "path": "/generatecerticate",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.certificados",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/generatedeclaration",
+      "path": "/generatedeclaration",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.declaracaoDeHabilitacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/generateterms",
+      "path": "/generateterms",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.emitirTermos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/grade-windows",
+      "path": "/grade-windows",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.janelasDeNotas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/HonorBoard",
+      "path": "/HonorBoard",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.quadroDeHonra",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/MarksRanking",
+      "path": "/MarksRanking",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.rankingDeNotas",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/miniguideline_report_print/:class,:subject",
+      "path": "/miniguideline_report_print/:class,:subject",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.imprimirMiniPautaPorDisciplina",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/miniguidelines",
+      "path": "/miniguidelines",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.miniPautasPorDisciplina",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewGrade",
+      "path": "/NewGrade",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.criarGrauClasse",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewMarks",
+      "path": "/NewMarks",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.lancarNotas",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/notesbyquarter",
+      "path": "/notesbyquarter",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasPorTrimestre",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pdg_attendance",
+      "path": "/pdg_attendance",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.livroDePonto",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pdg_exams",
+      "path": "/pdg_exams",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.calendarioDeProvas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/pdrestrictions",
+      "path": "/pdrestrictions",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.restricaoPedagogica",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/PedagogicalEvaluation",
+      "path": "/PedagogicalEvaluation",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.avaliacaoPedagogica",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/performancemap",
+      "path": "/performancemap",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.mapaDeAproveitamento",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/printstudentmarks/:Student,:Class,:round",
+      "path": "/printstudentmarks/:Student,:Class,:round",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.imprimirNotasDoEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/printstudentmarksbyquarter/:Student,:Class,:Quarter",
+      "path": "/printstudentmarksbyquarter/:Student,:Class,:Quarter",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.imprimirNotasPorTrimestre",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/quarterfinalagenda",
+      "path": "/quarterfinalagenda",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.pautaFinal",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/quarterfinalagenda_report_print/:class,:quarter",
+      "path": "/quarterfinalagenda_report_print/:class,:quarter",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.imprimirPautaFinal",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/quarterfinalagendaexam",
+      "path": "/quarterfinalagendaexam",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.pautaFinalClasseDeExame",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/quarternotes",
+      "path": "/quarternotes",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasTrimestrais",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/quarternotesbyclass",
+      "path": "/quarternotesbyclass",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.miniPautaPorTurma",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/rankingnotescollege/",
+      "path": "/rankingnotescollege/",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.rankingDeNotasFaculdade",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/schoolmarks",
+      "path": "/schoolmarks",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.boletimEscolar",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/semesternotes",
+      "path": "/semesternotes",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasSemestrais",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentenrollment",
+      "path": "/studentenrollment",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.efetuarMatricula",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentenrollmentconfirmation",
+      "path": "/studentenrollmentconfirmation",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.confirmacaoDeMatricula",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentindividualnotes",
+      "path": "/studentindividualnotes",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasIndividuais",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentmarks",
+      "path": "/studentmarks",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.boletimDeNotasIndividual",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentquarterlynotes",
+      "path": "/studentquarterlynotes",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.notasTrimestraisEstudante",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentsbyclass",
+      "path": "/studentsbyclass",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.listarTurmas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/subjects_assignement",
+      "path": "/subjects_assignement",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.disciplinasHorarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/teacheraccounts",
+      "path": "/teacheraccounts",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.contasDosProfessores",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/teacherplanning",
+      "path": "/teacherplanning",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.docificacaoPlanoCurricular",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/ViewStatistics",
+      "path": "/ViewStatistics",
+      "module": "pedagogy",
+      "labelKey": "layout.routeLabels.visualizarEstatisticas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Academic_Structure",
+      "path": "/Academic_Structure",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.estruturaAcademica",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/confirmedenrollment",
+      "path": "/confirmedenrollment",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.confirmacoesDeMatriculaLista",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/dropout-alerts",
+      "path": "/dropout-alerts",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.alertasDeDesistencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/enrolledstudents",
+      "path": "/enrolledstudents",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.matriculas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/enrollmentanuallreports",
+      "path": "/enrollmentanuallreports",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.relatorioDeMatriculasEConfirmacoes",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewParent",
+      "path": "/NewParent",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.cadastrarEncarregados",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/NewStudentBase",
+      "path": "/NewStudentBase",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.adicionarEstudante",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Parents",
+      "path": "/Parents",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.encarregados",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/parents_accounts",
+      "path": "/parents_accounts",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.contasDeEncarregado",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/parentsgrid",
+      "path": "/parentsgrid",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.gradeDeEncarregados",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/print_student_enrollment_confirmation/:id",
+      "path": "/print_student_enrollment_confirmation/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.imprimirConfirmacaoDeMatricula",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/print_student_enrollment/:id",
+      "path": "/print_student_enrollment/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.imprimirMatricula",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/service-records",
+      "path": "/service-records",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.atendimentos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Sessions",
+      "path": "/Sessions",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.sessoes",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/student_transfer_reportprint/:id",
+      "path": "/student_transfer_reportprint/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.imprimirTransferenciaDeEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/StudentEnroll",
+      "path": "/StudentEnroll",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.matriculaAssistente",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentenrollment",
+      "path": "/studentenrollment",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.efetuarMatricula",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentenrollmentconfirmation",
+      "path": "/studentenrollmentconfirmation",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.confirmacaoDeMatricula",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/StudenterConfirmation",
+      "path": "/StudenterConfirmation",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.confirmacaoDeInscricao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/StudentGeneralInformationPrint/:id",
+      "path": "/StudentGeneralInformationPrint/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.imprimirInformacaoGeralDoEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/StudentInfo/:id",
+      "path": "/StudentInfo/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.informacoesDoEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/students",
+      "path": "/students",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.listaDeEstudantes",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/students_accounts",
+      "path": "/students_accounts",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.contasDeEstudante",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/StudentsGrid",
+      "path": "/StudentsGrid",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.gradeDeEstudantes",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/update_parent/:id",
+      "path": "/update_parent/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.atualizarEncarregado",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/updatestudent/:id",
+      "path": "/updatestudent/:id",
+      "module": "secretary",
+      "labelKey": "layout.routeLabels.atualizarEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/ActivityType",
+      "path": "/ActivityType",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.tiposDeAtividade",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/AdmissionRegister",
+      "path": "/AdmissionRegister",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.admissaoDeEstudantes",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/answerrequests",
+      "path": "/answerrequests",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.atenderSolicitacoes",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/auditory",
+      "path": "/auditory",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.historicoDeLogs",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/calendareventslist",
+      "path": "/calendareventslist",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.listaDeEventos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/contacts",
+      "path": "/contacts",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.contactosDaInstituicao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/contactslist",
+      "path": "/contactslist",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.listaDeContactos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createcommunity",
+      "path": "/Createcommunity",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarComunidade",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Createdeclarationtype",
+      "path": "/Createdeclarationtype",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarTipoDeDeclaracao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/CreateDpp",
+      "path": "/CreateDpp",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarDpp",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/CreateMrt",
+      "path": "/CreateMrt",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarMrt",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/createtypeofavaliation",
+      "path": "/createtypeofavaliation",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarTipoDeAvaliacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/CreateWarning",
+      "path": "/CreateWarning",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.criarAvisoAdvertencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/declarationreportprint/print/:ID",
+      "path": "/declarationreportprint/print/:ID",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.imprimirDeclaracaoComNotas",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/Declarations",
+      "path": "/Declarations",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.emissaoDeDeclaracao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Departments",
+      "path": "/Departments",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.departamentos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/emailservices",
+      "path": "/emailservices",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.servicosDeEmail",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/errorsandfeedbacks",
+      "path": "/errorsandfeedbacks",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.errosEFeedbacks",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/events_calendar",
+      "path": "/events_calendar",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.calendarioDeEventos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/formbuilder",
+      "path": "/formbuilder",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.construtorDeFormularios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/newuserregister",
+      "path": "/newuserregister",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.contasDeUsuariosNovo",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/print_student_cardID/:CARD,:CLASS",
+      "path": "/print_student_cardID/:CARD,:CLASS",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.imprimirCartaoDeEstudante",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/questions",
+      "path": "/questions",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.perguntas",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/register_errors_and_feedbacks",
+      "path": "/register_errors_and_feedbacks",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.registarErrosEFeedbacks",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/register_titles_and_headers",
+      "path": "/register_titles_and_headers",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.cadastroDeTitulosECabecalhos",
+      "label": null,
+      "hidden": true
+    },
+    {
+      "id": "/requestdeclaration",
+      "path": "/requestdeclaration",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.solicitarDeclaracoes",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/smsservices",
+      "path": "/smsservices",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.servicosDeSms",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studentsidcards",
+      "path": "/studentsidcards",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.cartaoDeEstudante",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/studenttransfer",
+      "path": "/studenttransfer",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.solicitacaoDeTransferencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/titles_and_headers",
+      "path": "/titles_and_headers",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.titulosECabecalhos",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/transferstatement",
+      "path": "/transferstatement",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.declaracaoDeTransferencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/transferstudentstatementprint",
+      "path": "/transferstudentstatementprint",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.impressaoDeclaracaoDeTransferencia",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/unregistration",
+      "path": "/unregistration",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.cancelamentoDesvinculacao",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/usersaccounts",
+      "path": "/usersaccounts",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.contasDeUsuarios",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/usersettings",
+      "path": "/usersettings",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.definicoesDeConta",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/website_management",
+      "path": "/website_management",
+      "module": "settings",
+      "labelKey": "layout.routeLabels.gestaoDoWebsite",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/busStops",
+      "path": "/busStops",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.adicionarParagens",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/registerroute",
+      "path": "/registerroute",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.adicionarRotas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/registerstops",
+      "path": "/registerstops",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.registrarParagens",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/registertransportdriver",
+      "path": "/registertransportdriver",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.registrarMotorista",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/registertransportpassengers",
+      "path": "/registertransportpassengers",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.adicionarPassageiros",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/registervehicles",
+      "path": "/registervehicles",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.registrarViatura",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Studenttrp",
+      "path": "/Studenttrp",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.transporteAluno",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/transportpassengers",
+      "path": "/transportpassengers",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.passageirosLista",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/TransportRoutes",
+      "path": "/TransportRoutes",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.rotasLista",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/Transportstops",
+      "path": "/Transportstops",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.paragensLista",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/vehiclesgridview",
+      "path": "/vehiclesgridview",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.viaturasCadastradas",
+      "label": null,
+      "hidden": false
+    },
+    {
+      "id": "/vehiclesmaintenance",
+      "path": "/vehiclesmaintenance",
+      "module": "transport",
+      "labelKey": "layout.routeLabels.registroDeManutencao",
+      "label": null,
+      "hidden": false
+    }
+  ]
+}

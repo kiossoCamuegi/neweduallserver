@@ -99,7 +99,7 @@ const { GetSingleUserChilds, ChewckSingleUserChilds, RegisterUserChilds, GetPare
 const { RegisteraDS, addAlbum } = require("../Controllers/Ads");
 const { RegisterStudentExamCalendar, GetExamsCalendar, GetExamsCalendarByClass, UpdateStudentExamCalendar, DeleteStudentExamCalendar, GetSingleExamCalendar } = require("../Controllers/StudentExamsCalendar");
 const { RegisterEnrollment, GetEnrolledStudents, EnrolledStudentDelete, GetSingleEnrolledStudent, GetSingleEnrolledStudentByCode, EnrolledStudentUpdate } = require("../Controllers/Enrollments");
-const { RegisterInstituteUserAccount, GetInstituteUserAccounts, GetInstituteUserAccountsPage, GetInstituteUserAccountsSummary, GetSingleInstituteUserAccount, DeleteUserInstituteAccount, UpdateInstituteUserAccount } = require("../Controllers/InstituteAccounts");
+const { RegisterInstituteUserAccount, GetInstituteUserAccounts, GetInstituteUserAccountsPage, GetInstituteUserAccountsSummary, GetSingleInstituteUserAccount, DeleteUserInstituteAccount, UpdateInstituteUserAccount, GetAccessMenuCatalog, UpdateAccountPermissions } = require("../Controllers/InstituteAccounts");
 const SendEmailMessage = require("../Controllers/SendEmailMessage");
 const { RegisterPublication, GetPostsForCurrentUser, GetCurrentUserPosts, GetUserPostsByContacts } = require("../Controllers/Posts");
 const { UpdateCurrentUserInstitute, GetCurrentUserData, UpdateNetworkMode, GetCurrentNetworkMode } = require("../Controllers/GetCurrentUserData");
@@ -483,6 +483,8 @@ router.get('/eduallgetuseraccess/get/:ID', VerifyToken,  GetUserAccounAccess);
 router.get('/eduallgetsinglesystemuseracccount/get/:ID', VerifyToken,  GetSingleInstituteUserAccount);
 router.get('/eduallinstituteuseraccountsget/get', VerifyToken, GetInstituteUserAccounts);
 router.get('/eduallinstituteuseraccounts/page/get', VerifyToken, GetInstituteUserAccountsPage);
+router.get('/api/access-control/catalog', VerifyToken, GetAccessMenuCatalog);
+router.put('/api/access-control/accounts/:id', VerifyToken, UpdateAccountPermissions);
 router.get('/eduallinstituteuseraccounts/summary/get', VerifyToken, GetInstituteUserAccountsSummary);
 
 

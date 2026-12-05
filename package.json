@@ -11,6 +11,7 @@
     "test:branding": "node --test tests/tenantBranding.test.js",
     "check:tenant-routes": "node scripts/checkTenantRoutePolicies.js",
     "docs:permissions": "node scripts/generatePermissionsDoc.js",
+    "access:catalog": "node scripts/generateAccessMenuCatalog.js",
     "assets:audit": "node scripts/auditLegacyAssets.js",
     "hr-chat:cleanup": "node scripts/cleanupHrChatOrphans.js",
     "install:image-processing": "npm install --prefix vendor/image-processing sharp",

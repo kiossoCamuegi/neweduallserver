@@ -5,6 +5,7 @@
   "POST /eduallusersaccountsignup/post": "public-auth",
   "POST /login": "public-auth",
   "POST /google-auth": "public-auth",
+  "POST /api/auth/tenant-handoff": "public-auth",
   "POST /eduallpasswordupdate": "public-auth",
   "POST /eduallpasswordreset": "public-auth",
   "POST /edualluseraccountverificationcode/post": "public-auth",

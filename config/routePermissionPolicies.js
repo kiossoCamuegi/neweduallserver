@@ -21,7 +21,7 @@ const RULES = Object.freeze([
   {
     id: "self-profile",
     access: "self",
-    pattern: /^\/(?:token|logout|session|api\/session|eduallsingleuserdata|eduallgetcurrentuserdata|eduallgetuseraccess|eduallsingleuserchilds|eduallsingleuserstudentaccountsget|eduallgetsingleuserinstitutesteacheraccounts|eduallchangecurrentuserinformation|eduallprofilepictureupdate|eduallprofilecoverimageupdate|eduallchnagecurrentuserpassword)(?:\/|$)/i,
+    pattern: /^\/(?:token|logout|session|api\/session|api\/me\/language|eduallsingleuserdata|eduallgetcurrentuserdata|eduallgetuseraccess|eduallsingleuserchilds|eduallsingleuserstudentaccountsget|eduallgetsingleuserinstitutesteacheraccounts|eduallchangecurrentuserinformation|eduallprofilepictureupdate|eduallprofilecoverimageupdate|eduallchnagecurrentuserpassword)(?:\/|$)/i,
   },
   {
     id: "library",
@@ -44,7 +44,7 @@ const RULES = Object.freeze([
   {
     id: "principal-portal",
     access: "module",
-    module: "admin",
+    module: "settings",
     pattern: /^\/api\/principal-portal(?:\/|$)/i,
   },
   {
@@ -68,7 +68,7 @@ const RULES = Object.freeze([
   {
     id: "administration",
     access: "module",
-    module: "admin",
+    module: "settings",
     pattern: /(?:user|account|system|institute|employee|access|permission|department|role|jobtitle|filemanager|contacts?|feedback|api\/sync|deleted-items|registermanager|availableapps|uiserposts|changeserverinternetstatus|adsregister)/i,
   },
   {
@@ -87,7 +87,7 @@ const RULES = Object.freeze([
     id: "settings",
     access: "module",
     module: "settings",
-    pattern: /(?:config|theme|appearance|settings|debug|health|logs?)/i,
+    pattern: /(?:config|theme|appearance|settings|debug|health|logs?|audit|auditory)/i,
   },
 ]);
 
@@ -98,7 +98,6 @@ const MODULE_ACCESS_COLUMNS = Object.freeze({
   secretary: "ed_user_access_secretary",
   settings: "ed_user_access_configuration",
   finance: "ed_user_access_finances",
-  admin: "ed_user_access_administration",
   library: "ed_user_access_library",
   transport: "ed_user_access_transportation",
   others: "ed_user_access_others",

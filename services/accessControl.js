@@ -5,6 +5,10 @@ const {
   MODULE_ACCESS_COLUMNS,
   matchRoutePermission,
 } = require("../config/routePermissionPolicies");
+const {
+  normalizeModuleId,
+  permissionActionAllowed,
+} = require("../auth/accessPermissions");
 
 const ACCESS_CACHE_TTL_MS = 30_000;
 const accessCache = new Map();
@@ -117,8 +121,16 @@ async function authorizeRouteAccess(req, res) {
     return permissionDenied(res, policy);
   }
 
-  const column = MODULE_ACCESS_COLUMNS[policy.module];
-  if (column && Number(context?.access?.[column]) === 1) {
+  const moduleId = normalizeModuleId(policy.module);
+  const column = MODULE_ACCESS_COLUMNS[moduleId];
+  const legacySettingsAccess = moduleId === "settings"
+    && Number(context?.access?.ed_user_access_administration) === 1;
+  const moduleAllowed = Boolean(column)
+    && (Number(context?.access?.[column]) === 1 || legacySettingsAccess);
+  if (
+    moduleAllowed
+    && permissionActionAllowed(context?.access, moduleId, policy.action)
+  ) {
     req.permissionContext = { policy, ...context };
     return true;
   }
@@ -129,7 +141,7 @@ async function authorizeRouteAccess(req, res) {
     userId,
     route: `${req.method} ${req.originalUrl}`,
     reason: "MODULE_ACCESS_DENIED",
-    module: policy.module,
+    module: moduleId,
     action: policy.action,
   });
   return permissionDenied(res, policy);
