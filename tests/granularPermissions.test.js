@@ -46,6 +46,23 @@ test("saneia permissões e garante Ver quando outra ação é concedida", () => 
   assert.equal(permissions.modules.secretary.actions.edit, true);
 });
 
+test("preserva menus novos enviados pelo catálogo automático do frontend", () => {
+  const permissions = sanitizePermissions({
+    modules: {
+      secretary: {
+        enabled: true,
+        role: "custom",
+        actions: { view: true, create: true },
+        menus: {
+          "/novo-menu-futuro": { view: true, create: true },
+        },
+      },
+    },
+  });
+  assert.equal(permissions.modules.secretary.menus["/novo-menu-futuro"].view, true);
+  assert.equal(permissions.modules.secretary.menus["/novo-menu-futuro"].create, true);
+});
+
 test("o backend bloqueia ações não concedidas", () => {
   const serialized = JSON.stringify(sanitizePermissions({
     modules: {

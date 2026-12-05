@@ -128,15 +128,26 @@ function sanitizePermissions(input, access = null) {
     const raw = source.modules?.[module.id] || {};
     const actions = normalizedActions(raw.actions);
     const menus = {};
-    (MENUS_BY_MODULE.get(module.id) || []).forEach((menu) => {
-      const menuActions = normalizedActions(raw.menus?.[menu.id]);
+    const knownMenuIds = new Set(
+      (MENUS_BY_MODULE.get(module.id) || []).map((menu) => menu.id)
+    );
+    Object.keys(raw.menus || {}).forEach((menuId) => {
+      if (
+        /^\/[a-zA-Z0-9_:/.-]{1,240}$/.test(menuId)
+        && !knownMenuIds.has(menuId)
+      ) {
+        knownMenuIds.add(menuId);
+      }
+    });
+    knownMenuIds.forEach((menuId) => {
+      const menuActions = normalizedActions(raw.menus?.[menuId]);
       if (menuActions.view || Object.values(menuActions).some(Boolean)) {
         menuActions.view = true;
       }
       catalog.actions.forEach((action) => {
         if (menuActions[action]) actions[action] = true;
       });
-      menus[menu.id] = menuActions;
+      menus[menuId] = menuActions;
     });
     modules[module.id] = {
       enabled: Boolean(raw.enabled),
