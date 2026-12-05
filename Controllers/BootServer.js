@@ -66,7 +66,49 @@ function escapeHtml(s) {
 }
 function normalizePrompt(p) { return String(p || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
 
-function wrapHtmlForPrint({ title = 'Relatório', bodyHtml = '' }) {
+function safeCssColor(value, fallback) {
+  const color = String(value || '').trim();
+  return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\))$/i.test(color)
+    ? color
+    : fallback;
+}
+
+function brandedPrintCss(institute) {
+  const primary = safeCssColor(institute?.primaryColor, EDUALL_COLORS.main);
+  const secondary = safeCssColor(institute?.secondaryColor, EDUALL_COLORS.secondary);
+  const accent = safeCssColor(institute?.accentColor, EDUALL_COLORS.tertiary);
+  const surface = safeCssColor(institute?.surfaceColor, '#f7f9fc');
+  const text = safeCssColor(institute?.textColor, '#111827');
+  return `
+    <style>
+      body { color:${text}; }
+      .text-main{ color:${primary}!important; }
+      .bg-main{ background:${primary}!important; color:#fff!important; }
+      .badge-main{ background:${primary}!important; }
+      .badge-sec{ background:${secondary}!important; }
+      .badge-ter{ background:${accent}!important; }
+      .table thead th{ background:${surface}!important; color:${text}!important; }
+      .brand-bar{ height:4px; background:${primary}; margin-bottom:12px; }
+    </style>`;
+}
+
+function printInstituteHeader(institute) {
+  if (!institute?.name) return '';
+  const logo = institute?.logo
+    ? `<img src="${escapeHtml(institute.logo)}" alt="" style="height:52px;max-width:160px;object-fit:contain;" />`
+    : '';
+  return `
+    <div class="brand-bar"></div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      ${logo}
+      <div>
+        <strong style="font-size:15px;">${escapeHtml(institute.name)}</strong>
+        ${institute.docheader ? `<div style="font-size:10px;">${escapeHtml(institute.docheader)}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function wrapHtmlForPrint({ title = 'Relatório', bodyHtml = '', institute = null }) {
   return `
     <!doctype html>
     <html lang="pt">
@@ -77,13 +119,15 @@ function wrapHtmlForPrint({ title = 'Relatório', bodyHtml = '' }) {
         rel="stylesheet" crossorigin="anonymous">
         ${CSS_INLINE}
         ${PRINT_CSS}
+        ${brandedPrintCss(institute)}
       </head>
       <body>
+        ${printInstituteHeader(institute)}
         <div class="header">
           <h3 class="text-main">${title}</h3>
         </div>
         <div>${bodyHtml}</div>
-        <div class="footer">Gerado por EDUALL — ${new Date().toLocaleString('pt-PT')}</div>
+        <div class="footer">${escapeHtml(institute?.name || 'Eduall')} — ${new Date().toLocaleString('pt-PT')}</div>
       </body>
     </html>
   `;
@@ -205,7 +249,6 @@ Nunca sugerir operações destrutivas em massa.
   return await callGeminiJson(system, user);
 }
 
- 
 
 /* =================== Preview (cache leve) =================== */
 const previewCache = new Map();
@@ -243,18 +286,30 @@ function buildPreviewHTMLFromPlan(plan, institute) {
 
 /* =================== Dados da instituição =================== */
 async function getInstituteInfo(instituteCode, res, req) {
-  const q = `SELECT ed_institute_name, ed_institute_docheader, ed_institute_slogan, ed_logo_urlcloudinary, ed_institute_address, ed_institute_email, ed_institute_phone1
-             FROM eduall_institutes WHERE ed_institute_code = ? LIMIT 1`;
+  const q = `SELECT i.ed_institute_name, i.ed_institute_docheader, i.ed_institute_slogan,
+                    i.ed_logo_urlcloudinary, i.ed_institute_logo, i.ed_institute_address,
+                    i.ed_institute_email, i.ed_institute_phone1,
+                    b.primary_color, b.secondary_color, b.accent_color, b.surface_color,
+                    b.text_color, b.logo_url, b.compact_logo_url
+               FROM eduall_institutes i
+               LEFT JOIN eduall_institute_branding b
+                 ON b.institute_code = i.ed_institute_code
+              WHERE i.ed_institute_code = ? LIMIT 1`;
   const rows = await ExecuteQuery(res, q, [instituteCode], true, { db: 'eduall_institutes', type: 'select', data: req });
   const r = rows?.[0] || {};
   return {
     name: r.ed_institute_name || 'Instituição',
     slogan: r.ed_institute_slogan || '',
     docheader: r.ed_institute_docheader || '',
-    logo: r.ed_logo_urlcloudinary || '',
+    logo: r.logo_url || r.compact_logo_url || r.ed_logo_urlcloudinary || r.ed_institute_logo || '',
     address: r.ed_institute_address || '',
     email: r.ed_institute_email || '',
-    phone: r.ed_institute_phone1 || ''
+    phone: r.ed_institute_phone1 || '',
+    primaryColor: r.primary_color || EDUALL_COLORS.main,
+    secondaryColor: r.secondary_color || EDUALL_COLORS.secondary,
+    accentColor: r.accent_color || EDUALL_COLORS.tertiary,
+    surfaceColor: r.surface_color || '#f7f9fc',
+    textColor: r.text_color || '#111827',
   };
 }
 
@@ -390,7 +445,11 @@ router.post('/report/pdf', async (req, res) => {
       contentHtml = buildInstituteReportHTML({ plan, institute, title });
       if (footerText) contentHtml += `<div class="mt-2 grey-text">${escapeHtml(footerText)}</div>`;
     }
-    const printHtml = wrapHtmlForPrint({ title: title || 'Relatório eduall', bodyHtml: contentHtml });
+    const printHtml = wrapHtmlForPrint({
+      title: title || 'Relatório',
+      bodyHtml: contentHtml,
+      institute,
+    });
 
     const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
     const page = await browser.newPage();
@@ -412,13 +471,29 @@ router.post('/report/pdf', async (req, res) => {
 router.post('/report/excel', async (req, res) => {
   const instituteCode = req.session.user.eduall_user_session_curentinstitute;
   try {
-    const { html, fileName, plan } = req.body || {};
+    const { html, title, fileName, plan } = req.body || {};
     let tables = [];
     if (html) tables = extractTablesFromHTML(html);
     if (!tables.length && plan) tables = tablesFromPlan(plan);
     if (!tables.length) return res.status(400).json({ success: false, msg: 'Não foram encontrados dados tabulares para exportar.' });
 
+    const institute = await getInstituteInfo(instituteCode, res, req);
     const wb = XLSX.utils.book_new();
+    wb.Props = {
+      Title: title || 'Relatório institucional',
+      Subject: 'Relatório institucional',
+      Author: institute.name,
+      Company: institute.name,
+    };
+    const identificationSheet = XLSX.utils.aoa_to_sheet([
+      [institute.name],
+      [institute.docheader || 'Relatório institucional'],
+      [institute.address || ''],
+      [institute.email || '', institute.phone || ''],
+      [`Gerado em ${new Date().toLocaleString('pt-PT')}`],
+      [],
+    ]);
+    XLSX.utils.book_append_sheet(wb, identificationSheet, 'Instituição');
     tables.forEach((t) => {
       const aoa = [t.headers, ...t.rows.map(r => t.headers.map(h => r[h]))];
       const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -1207,5 +1282,3 @@ module.exports = router;
    qaunto é ue eu magaria +- pelo gpt por mes com 50.0000 envios de mensgame por dia estimatuva mensal se possivel 
 
    =========================================================== */
-
- 
