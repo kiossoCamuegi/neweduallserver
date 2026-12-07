@@ -78,7 +78,7 @@ const GetExemplares = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar exemplares!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_LIST_FAILED", message: "Falha ao buscar exemplares!" });
   }
 };
 
@@ -116,7 +116,7 @@ const GetExemplaresByBook = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar exemplares do livro!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_LIST_FAILED", message: "Falha ao buscar exemplares do livro!" });
   }
 };
 
@@ -155,7 +155,7 @@ const GetSingleExemplar = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar exemplar!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_FETCH_FAILED", message: "Falha ao buscar exemplar!" });
   }
 };
 
@@ -200,7 +200,7 @@ const GetExemplarByScan = async (req, res) => {
     });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao identificar exemplar!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_SCAN_FAILED", message: "Falha ao identificar exemplar!" });
   }
 };
 
@@ -223,13 +223,30 @@ const RegisterExemplar = async (req, res) => {
       exemplar_notes,
       exemplar_status,
     } = req.body;
+    if (!exemplar_book_id || !Number.isInteger(Number(exemplar_book_id))) {
+      return res.status(422).json({
+        success: false,
+        code: "LIBRARY_COPY_INVALID",
+        message: "Selecione um livro válido.",
+        fields: [{ field: "exemplar_book_id", message: "Livro inválido." }],
+      });
+    }
+    const ownedBook = await ExecuteQuery(res,
+      `SELECT ed_library_book_id FROM eduall_library_books
+        WHERE ed_library_book_id = ? AND ed_library_book_institute_code = ?
+          AND ed_library_book_deleted = 0`,
+      [exemplar_book_id, institute], true,
+      { db: "eduall_library_books", type: "select", data: req });
+    if (!ownedBook.length) {
+      return res.status(404).json({ success: false, code: "LIBRARY_BOOK_NOT_FOUND", message: "Livro não encontrado nesta instituição." });
+    }
 
     // ── Validar unicidade do código de barras ─────────────────────────────
     if (exemplar_barcode) {
       const dupBarcode = await ExecuteQuery(res,
         `SELECT ed_exemplar_id FROM eduall_library_exemplares
-          WHERE ed_exemplar_barcode = ? AND ed_exemplar_deleted = 0`,
-        [exemplar_barcode], true,
+          WHERE ed_exemplar_barcode = ? AND ed_exemplar_institute_code = ? AND ed_exemplar_deleted = 0`,
+        [exemplar_barcode, institute], true,
         { db: "eduall_library_exemplares", type: "select", data: req }
       );
       if (dupBarcode.length > 0) {
@@ -241,8 +258,8 @@ const RegisterExemplar = async (req, res) => {
     if (exemplar_rfid) {
       const dupRfid = await ExecuteQuery(res,
         `SELECT ed_exemplar_id FROM eduall_library_exemplares
-          WHERE ed_exemplar_rfid = ? AND ed_exemplar_deleted = 0`,
-        [exemplar_rfid], true,
+          WHERE ed_exemplar_rfid = ? AND ed_exemplar_institute_code = ? AND ed_exemplar_deleted = 0`,
+        [exemplar_rfid, institute], true,
         { db: "eduall_library_exemplares", type: "select", data: req }
       );
       if (dupRfid.length > 0) {
@@ -315,12 +332,11 @@ const RegisterExemplar = async (req, res) => {
       description: `Registou o exemplar "${exemplar_code}" para o livro ID ${exemplar_book_id}`,
     });
 
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> RegisterExemplar: exemplar "${exemplar_code}" registado`);
     await CacheKeys.safeInvalidate(() => [CacheKeys.exemplar.list(institute), CacheKeys.borrowedBook.list(institute)]);
 
     res.status(200).json({ ...rows, exemplar_code, qr_token, qr_image });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao registar exemplar!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_CREATE_FAILED", message: "Não foi possível registar o exemplar." });
   }
 };
 
@@ -415,7 +431,7 @@ const UpdateExemplar = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao actualizar exemplar!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_UPDATE_FAILED", message: "Falha ao atualizar exemplar!" });
   }
 };
 
@@ -465,7 +481,7 @@ const AssignRFID = async (req, res) => {
 
     res.status(200).json({ ...rows, msg: "RFID atribuído com sucesso!" });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao atribuir RFID!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_RFID_ASSIGN_FAILED", message: "Falha ao atribuir RFID!" });
   }
 };
 
@@ -500,7 +516,7 @@ const DeleteExemplar = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao remover exemplar!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_COPY_DELETE_FAILED", message: "Falha ao remover exemplar!" });
   }
 };
 
@@ -539,7 +555,7 @@ const RegenerateQR = async (req, res) => {
 
     res.status(200).json({ success: true, qr_token: newToken, qr_image: newImage });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao regenerar QR Code!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_QR_FAILED", message: "Falha ao regenerar código QR!" });
   }
 };
 
@@ -570,7 +586,7 @@ const GenerateRFID = async (req, res) => {
 
     res.status(200).json({ success: true, code: rfid });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Erro ao gerar RFID!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_RFID_GENERATE_FAILED", message: "Erro ao gerar RFID!" });
   }
 };
 

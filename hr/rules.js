@@ -1,103 +1,69 @@
 "use strict";
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function cleanText(value, max = 5000) {
-  return String(value ?? "").trim().slice(0, max);
+function cleanText(value, max = 10000) {
+  return String(value || "").replace(/\u0000/g, "").trim().slice(0, max);
 }
 
-function dateOnly(value) {
-  const text = cleanText(value, 10);
-  return ISO_DATE.test(text) ? text : "";
+function inclusiveDays(start, end) {
+  const from = Date.parse(`${start}T00:00:00Z`);
+  const to = Date.parse(`${end}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return NaN;
+  if (to < from) return -1;
+  return Math.floor((to - from) / 86400000) + 1;
 }
 
-function inclusiveDays(startDate, endDate) {
-  const start = dateOnly(startDate);
-  const end = dateOnly(endDate);
-  if (!start || !end) return 0;
-  const startTime = Date.UTC(
-    Number(start.slice(0, 4)),
-    Number(start.slice(5, 7)) - 1,
-    Number(start.slice(8, 10))
-  );
-  const endTime = Date.UTC(
-    Number(end.slice(0, 4)),
-    Number(end.slice(5, 7)) - 1,
-    Number(end.slice(8, 10))
-  );
-  if (endTime < startTime) return -1;
-  return Math.floor((endTime - startTime) / 86400000) + 1;
-}
-
-function validateVacation(input) {
+function validateVacation(input = {}) {
+  const startDate = String(input.startDate || "");
+  const endDate = String(input.endDate || "");
+  const reason = cleanText(input.reason, 1000);
   const errors = {};
-  const startDate = dateOnly(input?.startDate);
-  const endDate = dateOnly(input?.endDate);
-  const totalDays = inclusiveDays(startDate, endDate);
-  if (!startDate) errors.startDate = "Indique uma data de início válida.";
-  if (!endDate) errors.endDate = "Indique uma data de fim válida.";
-  if (totalDays < 0) errors.endDate = "A data de fim não pode anteceder o início.";
-  if (!cleanText(input?.reason, 2000)) errors.reason = "O motivo é obrigatório.";
+  if (!startDate) errors.startDate = "VALIDATION_REQUIRED";
+  if (!endDate) errors.endDate = "VALIDATION_REQUIRED";
+  if (!reason) errors.reason = "VALIDATION_REQUIRED";
+  const days = inclusiveDays(startDate, endDate);
+  if (startDate && endDate && (!Number.isFinite(days) || days < 1)) {
+    errors.endDate = "DATE_ORDER";
+  }
   return {
     ok: Object.keys(errors).length === 0,
     errors,
-    value: {
-      startDate,
-      endDate,
-      days: Math.max(0, totalDays),
-      leaveType: cleanText(input?.leaveType || "ferias", 40),
-      reason: cleanText(input?.reason, 2000),
-    },
+    value: { startDate, endDate, reason, leaveType: cleanText(input.leaveType || "ferias", 40), days },
   };
 }
 
-function validatePositiveAmount(value) {
-  const amount = Number(value);
-  return Number.isFinite(amount) && amount > 0
-    ? { ok: true, value: Math.round(amount * 100) / 100 }
-    : { ok: false, value: 0 };
+function validatePositiveAmount(input) {
+  const value = Number(input);
+  if (!Number.isFinite(value) || value <= 0) {
+    return { ok: false, error: "OUT_OF_RANGE" };
+  }
+  return { ok: true, value: Math.round((value + Number.EPSILON) * 100) / 100 };
 }
 
-function normalizePage(input = {}) {
-  const page = Math.max(1, Number.parseInt(input.page, 10) || 1);
-  const limit = Math.min(100, Math.max(1, Number.parseInt(input.limit, 10) || 25));
+function normalizePage(query = {}) {
+  const page = Math.max(1, Math.floor(Number(query.page) || 1));
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit) || 25)));
   return { page, limit, offset: (page - 1) * limit };
 }
 
 function buildMeta(total, page, limit) {
-  const count = Math.max(0, Number(total) || 0);
-  return {
-    total: count,
-    page,
-    limit,
-    totalPages: Math.max(1, Math.ceil(count / limit)),
-  };
+  return { total: Number(total) || 0, page, limit, totalPages: Math.ceil((Number(total) || 0) / limit) };
 }
 
-function canManageHr({ accountType, userType, role, appTypes = [] }) {
-  if (Number(accountType) === 0 || Number(userType) === 0) return true;
-  if (appTypes.includes("hr")) return true;
-  return /admin|director|dire[cç][aã]o|gestor|chefe|coorden|rh|recursos humanos/i.test(
-    String(role || "")
-  );
+function canManageHr(ctx = {}) {
+  const role = String(ctx.role || "").toLowerCase();
+  return Number(ctx.accountType) === 0
+    || Boolean(ctx.canManageHr)
+    || (ctx.appTypes || []).includes("hr")
+    || /recursos humanos|\brh\b/.test(role);
 }
 
-function overlap(range, other) {
-  return Boolean(
-    range &&
-    other &&
-    dateOnly(range.startDate) &&
-    dateOnly(range.endDate) &&
-    dateOnly(other.startDate) &&
-    dateOnly(other.endDate) &&
-    range.startDate <= other.endDate &&
-    other.startDate <= range.endDate
-  );
+function overlap(a, b) {
+  return Date.parse(`${a.startDate}T00:00:00Z`) <= Date.parse(`${b.endDate}T00:00:00Z`)
+    && Date.parse(`${b.startDate}T00:00:00Z`) <= Date.parse(`${a.endDate}T00:00:00Z`);
 }
 
 module.exports = {
   cleanText,
-  dateOnly,
   inclusiveDays,
   validateVacation,
   validatePositiveAmount,

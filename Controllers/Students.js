@@ -8,6 +8,7 @@ const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
 const Cache = require("../Functions/CacheRoutes");
 const { checkClassCapacity } = require("./ServicePayments");
+const { isHigherEducationLegacyType } = require("../services/institutionProfile");
 
 // ── NOVO: Modelo de Processo de Matrícula configurável por escola ─────────
 // Ver PATCH_modelo_matricula_configuravel.md
@@ -929,7 +930,7 @@ const GetStudentsByInstitute = async (req, res) => {
 
     let query, PARAMS;
 
-    if (instituteType * 1 === 0) {
+    if (!isHigherEducationLegacyType(instituteType)) {
       query = `SELECT * FROM eduall_students 
                LEFT JOIN eduall_class ON eduall_students.ed_student_class = eduall_class.ed_class_id  
                LEFT JOIN eduall_cicles ON ed_cicle_id = eduall_class.ed_class_cicle 
@@ -990,7 +991,7 @@ const GetSingleStudent = async (req, res) => {
 
     let query, PARAMS;
 
-    if (instituteType * 1 === 0) {
+    if (!isHigherEducationLegacyType(instituteType)) {
       query = `
         SELECT * FROM eduall_students
         LEFT JOIN eduall_institutes ON ed_institute_code = ed_student_institute_code
@@ -1069,7 +1070,7 @@ const GetSingleStudentByIdentityCard = async (req, res) => {
 
     let query, PARAMS;
 
-    if (instituteType * 1 === 0) {
+    if (!isHigherEducationLegacyType(instituteType)) {
       query = `SELECT * FROM eduall_students 
                WHERE ed_student_deleted = 0 AND ed_student_identityCard = ? 
                AND ed_student_institute_code = ?`;
@@ -2590,7 +2591,7 @@ const StudentEnrollmentConfirmationUpdate = async (req, res) => {
 async function getSingleStudentByInstitute(instituteCode, instituteType, ID) {
   try {
     let query;
-    if (instituteType === 0) {
+    if (!isHigherEducationLegacyType(instituteType)) {
       query = `SELECT * FROM eduall_students 
                WHERE ed_student_id = ? 
                AND ed_student_institute_code = ? 

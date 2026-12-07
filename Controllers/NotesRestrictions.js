@@ -1,5 +1,6 @@
 // CACHE-OPT v5 (aplicado por apply_cache_optimizations.py)
 const ExecuteQuery = require("../Functions/ExecuteQuery");
+const { gradeWindowDecision } = require("../services/educationRequirements");
 
 // CACHE-OPT v5: cache por escola (chaves "<entidade>:<escola>:..."); uma falha de cache nunca parte o pedido
 const Cache = require("../Functions/CacheRoutes");
@@ -306,6 +307,22 @@ const CheckQuarterlyNotePermission = async (req, res, quarter) => {
     await CreateQuarterlyNoteRestrictionsTable(instituteCode);
     const employeeId = await GetCurrentEmployeeId(req, res, instituteCode);
     if (!employeeId) return { allowed: false };
+    const { isDirector } = await IsPedagogicalDirector(req, res, instituteCode);
+    if (!isDirector) {
+      const configuredWindows = await ExecuteQuery(
+        res,
+        `SELECT ed_id FROM eduall_university_records
+          WHERE ed_tenant_code=? AND ed_resource='grade-windows' AND ed_is_active=1 LIMIT 1`,
+        [instituteCode], true, { db: "grade_windows", type: "select", data: req }
+      );
+      if (configuredWindows.length) {
+        const decision = await gradeWindowDecision(req, {
+          periodId: quarter,
+          teacherId: employeeId,
+        });
+        if (!decision.allowed) return { allowed: false, reason: "GRADE_WINDOW_CLOSED" };
+      }
+    }
 
     const query = `
       SELECT ed_quarterly_restriction_first_quarter,

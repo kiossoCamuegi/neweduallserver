@@ -19216,6 +19216,26 @@
           "comment": null
         },
         {
+          "column": "ed_user_account_must_change_password",
+          "type": "tinyint",
+          "key": null,
+          "nullable": false,
+          "default": "0",
+          "extra": null,
+          "maxLength": null,
+          "comment": null
+        },
+        {
+          "column": "ed_user_account_temporary_password_expires_at",
+          "type": "datetime",
+          "key": null,
+          "nullable": true,
+          "default": "NULL",
+          "extra": null,
+          "maxLength": null,
+          "comment": null
+        },
+        {
           "column": "ed_user_account_status",
           "type": "int",
           "key": null,

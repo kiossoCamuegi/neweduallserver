@@ -8,9 +8,14 @@ const {
 const {
   normalizeModuleId,
   permissionActionAllowed,
+  permissionMenuActionAllowed,
 } = require("../auth/accessPermissions");
+const { auditDenial, deny } = require("../auth/authorize");
 
-const ACCESS_CACHE_TTL_MS = 30_000;
+const ACCESS_CACHE_TTL_MS = Math.max(
+  0,
+  Number.parseInt(process.env.PERMISSIONS_CACHE_TTL_S || "60", 10) * 1000
+);
 const accessCache = new Map();
 
 function cacheKey(userId, instituteCode) {
@@ -72,34 +77,18 @@ async function loadAccess(userId, instituteCode) {
 }
 
 function permissionDenied(res, policy) {
-  return res.status(403).json({
-    success: false,
-    error: {
-      code: "TENANT_PERMISSION_DENIED",
-      params: {
-        module: policy.module || policy.app || policy.access,
-        action: policy.action,
-      },
-    },
-    msg: "Não tem permissão para esta operação.",
-  });
+  return require("../auth/authorize").forbidden(
+    res,
+    policy.module || policy.app || policy.access,
+    policy.action
+  );
 }
 
 async function authorizeRouteAccess(req, res) {
   const policy = matchRoutePermission(req.method, req.originalUrl || req.path);
   if (!policy) {
-    console.warn("[permission-denied]", {
-      requestId: req.requestId,
-      tenantId: req.tenantContext?.instituteCode,
-      userId: req.user?.cr_usercode,
-      route: `${req.method} ${req.originalUrl}`,
-      reason: "ROUTE_POLICY_MISSING",
-    });
-    return res.status(403).json({
-      success: false,
-      error: { code: "ROUTE_POLICY_MISSING", params: {} },
-      msg: "A rota não tem uma política de acesso válida.",
-    });
+    const missingPolicy = { access: "authorization", action: "access" };
+    return deny(req, res, missingPolicy, "ROUTE_POLICY_MISSING");
   }
 
   if (policy.access === "self" || policy.access === "authenticated") {
@@ -118,7 +107,7 @@ async function authorizeRouteAccess(req, res) {
       req.permissionContext = { policy, ...context };
       return true;
     }
-    return permissionDenied(res, policy);
+    return deny(req, res, policy, "APP_ACCESS_DENIED");
   }
 
   const moduleId = normalizeModuleId(policy.module);
@@ -127,24 +116,18 @@ async function authorizeRouteAccess(req, res) {
     && Number(context?.access?.ed_user_access_administration) === 1;
   const moduleAllowed = Boolean(column)
     && (Number(context?.access?.[column]) === 1 || legacySettingsAccess);
+  const menuId = String(req.get?.("X-Eduall-Permission-Page") || "").trim();
+  const requestedAction = String(req.get?.("X-Eduall-Permission-Action") || policy.action);
   if (
     moduleAllowed
-    && permissionActionAllowed(context?.access, moduleId, policy.action)
+    && permissionActionAllowed(context?.access, moduleId, requestedAction)
+    && permissionMenuActionAllowed(context?.access, moduleId, menuId, requestedAction)
   ) {
     req.permissionContext = { policy, ...context };
     return true;
   }
 
-  console.warn("[permission-denied]", {
-    requestId: req.requestId,
-    tenantId: instituteCode,
-    userId,
-    route: `${req.method} ${req.originalUrl}`,
-    reason: "MODULE_ACCESS_DENIED",
-    module: moduleId,
-    action: policy.action,
-  });
-  return permissionDenied(res, policy);
+  return deny(req, res, policy, "MODULE_ACCESS_DENIED");
 }
 
 module.exports = {

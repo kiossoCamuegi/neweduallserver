@@ -1,0 +1,5 @@
+{
+  "OPERATION_SUCCESS": "Operation completed successfully.",
+  "RATE_LIMITED": "Too many requests. Please wait and try again.",
+  "SMS_FEE_OVERDUE": "EduAll | The student {{name}} ({{className}}) has {{months}} of tuition overdue ({{daysLate}} business day(s)). Fine: {{currency}} {{fine}}. Please settle it to avoid suspension."
+}

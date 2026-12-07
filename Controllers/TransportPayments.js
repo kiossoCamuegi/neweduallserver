@@ -462,7 +462,7 @@ const GetSingleStudentTransportPaymentsByCode = async (req, res) => {
       { db: "eduall_transport_payments", type: "select", data: req }
     );
 
-    console.log(rows)
+    // Do not log payment records.
     res.status(200).json(rows);
   } catch (err) {
     console.log(err);
@@ -701,7 +701,7 @@ const RegisterTransportPayments = async (req, res) => {
   console.log("\x1b[44m\x1b[97m\x1b[1m%s\x1b[0m", "════════════════════════════════════════════════════════");
 
 
-  console.log(req.body)
+  // Do not log payment request bodies.
  
   function monthLabel(mdotY) {
     const m = String(mdotY).split(".")[0] * 1;
@@ -759,7 +759,7 @@ const RegisterTransportPayments = async (req, res) => {
     } = req.body;
 
 
-    console.log(req.body);
+    // Do not log payment request bodies.
  
     const resolvedStudentId = student_code || null;
     const monthsList        = parseMonths(transportpayment_months);

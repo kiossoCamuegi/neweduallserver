@@ -1,4 +1,10 @@
 const ExecuteQuery = require("../Functions/ExecuteQuery");
+const { documentT, recipientLocale } = require("../i18n/documents");
+
+function reportText(req, key, params) {
+  const locale = recipientLocale({ recipient: req.session?.user, locale: req.body?.locale });
+  return documentT(locale, key, params);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES GLOBAIS
@@ -1179,7 +1185,7 @@ const GenerateMiniPautaBySubject = async (req, res) => {
         tableRows += `<tr><td style="${css.td}text-align:left;font-weight:bold;">${student.ed_student_name}</td>${qtrs.map((mt, i) => `<td style="${css.td}text-align:center;color:${u.color(mt, classInfo.max_value, roundMode)};font-weight:bold;">${u.format(mt, roundMode)}</td>`).join("")}<td style="${css.td}text-align:center;color:${u.color(mfd, classInfo.max_value, roundMode)};font-weight:bold;">${u.format(mfd, roundMode)}</td><td style="${css.td}text-align:center;font-weight:bold;">${obsText}</td></tr>`;
       }
 
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta - ${subjectTitle}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">MINI PAUTA - ${subjectTitle}</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th>ALUNO</th><th>MT1</th><th>MT2</th><th>MT3</th><th>MFD</th><th>OBS</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta - ${subjectTitle}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">${reportText(req, "documents.miniPauta").toUpperCase()} - ${subjectTitle}</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th>${reportText(req, "documents.student").toUpperCase()}</th><th>MT1</th><th>MT2</th><th>MT3</th><th>MFD</th><th>OBS</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
       pautas.push({ class_id: classId, class_name: classInfo.ed_class_title, html });
     }
 
@@ -1240,7 +1246,7 @@ const GenerateMiniPautaByClass = async (req, res) => {
         tableRows += "</tr>";
       }
 
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta - ${quarterNum}º Trimestre</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">MINI PAUTA - ${quarterNum}º TRIMESTRE</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th>ALUNO</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta - ${quarterNum}º Trimestre</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">MINI PAUTA - ${quarterNum}º TRIMESTRE</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th>${reportText(req, "documents.student").toUpperCase()}</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
       pautas.push({ class_id: classId, class_name: classInfo.ed_class_title, quarter: quarterNum, html });
     }
 
@@ -1310,7 +1316,7 @@ const GenerateFinalPauta = async (req, res) => {
         if (ok) statsTransita++; else statsNaoTransita++;
       });
 
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pauta Final</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.stats{margin-top:15px;font-size:12px;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">PAUTA FINAL</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th style="width:30px;">N</th><th>ALUNO</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}<th>STATUS</th></tr></thead><tbody>${tableRows}</tbody></table><div class="stats"><strong>Estatísticas:</strong> Transita: ${statsTransita} | Não Transita: ${statsNaoTransita} | Total: ${statsTransita + statsNaoTransita}</div></body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${reportText(req, "documents.finalPauta")}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.stats{margin-top:15px;font-size:12px;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">${reportText(req, "documents.finalPauta").toUpperCase()}</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th style="width:30px;">N</th><th>${reportText(req, "documents.student").toUpperCase()}</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}<th>${reportText(req, "documents.status").toUpperCase()}</th></tr></thead><tbody>${tableRows}</tbody></table><div class="stats"><strong>Estatísticas:</strong> Transita: ${statsTransita} | Não Transita: ${statsNaoTransita} | Total: ${statsTransita + statsNaoTransita}</div></body></html>`;
       pautas.push({ class_id: classId, class_name: classInfo.ed_class_title, html });
     }
 
@@ -1393,7 +1399,7 @@ const GenerateFinalPautaExam = async (req, res) => {
         if (ok) statsTransita++; else statsNaoTransita++;
       });
 
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pauta Final - Exame</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.stats{margin-top:15px;font-size:12px;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">PAUTA FINAL - EXAME</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th style="width:30px;">N</th><th>ALUNO</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}<th>STATUS</th></tr></thead><tbody>${tableRows}</tbody></table><div class="stats"><strong>Estatísticas:</strong> Transita: ${statsTransita} | Não Transita: ${statsNaoTransita} | Total: ${statsTransita + statsNaoTransita}</div></body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${reportText(req, "documents.examFinalPauta")}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.stats{margin-top:15px;font-size:12px;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">${reportText(req, "documents.examFinalPauta").toUpperCase()}</div><div class="subtitle">${classInfo.ed_class_title}</div></div><table><thead><tr><th style="width:30px;">N</th><th>${reportText(req, "documents.student").toUpperCase()}</th>${subjectIds.map(id => `<th>${subjectMap.get(id) || ""}</th>`).join("")}<th>${reportText(req, "documents.status").toUpperCase()}</th></tr></thead><tbody>${tableRows}</tbody></table><div class="stats"><strong>Estatísticas:</strong> Transita: ${statsTransita} | Não Transita: ${statsNaoTransita} | Total: ${statsTransita + statsNaoTransita}</div></body></html>`;
       pautas.push({ class_id: classId, class_name: classInfo.ed_class_title, html });
     }
 
@@ -1463,7 +1469,7 @@ const GenerateTeacherMiniPauta = async (req, res) => {
         tableRows += `<tr><td style="${css.td}text-align:left;font-weight:bold;">${student.ed_student_name}</td>${qtrs.map(mt => `<td style="${css.td}text-align:center;color:${u.color(mt, classInfo.max_value, roundMode)};font-weight:bold;">${u.format(mt, roundMode)}</td>`).join("")}<td style="${css.td}text-align:center;color:${u.color(mfd, classInfo.max_value, roundMode)};font-weight:bold;">${u.format(mfd, roundMode)}</td><td style="${css.td}text-align:center;font-weight:bold;">${u.getStatus(isApproved, false)}</td></tr>`;
       }
 
-      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta do Professor - ${subjectTitle}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.teacher-info{font-size:12px;margin-top:10px;color:#333;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">MINI PAUTA DO PROFESSOR - ${subjectTitle}</div><div class="subtitle">${classInfo.ed_class_title}</div><div class="teacher-info"><strong>Professor:</strong> ${teacherName}</div></div><table><thead><tr><th>ALUNO</th><th>MT1</th><th>MT2</th><th>MT3</th><th>MFD</th><th>OBS</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Mini Pauta do Professor - ${subjectTitle}</title><style>body{${css.body}}.header{${css.header}}.logo{${css.logo}}table{${css.table}}th{${css.th}}td{${css.td}}.teacher-info{font-size:12px;margin-top:10px;color:#333;}</style></head><body><div class="header"><img src="${finalLogo}" class="logo"><div class="title">${finalHeader}</div><div class="subtitle">${reportText(req, "documents.teacherMiniPauta").toUpperCase()} - ${subjectTitle}</div><div class="subtitle">${classInfo.ed_class_title}</div><div class="teacher-info"><strong>${reportText(req, "documents.teacher")}:</strong> ${teacherName}</div></div><table><thead><tr><th>${reportText(req, "documents.student").toUpperCase()}</th><th>MT1</th><th>MT2</th><th>MT3</th><th>MFD</th><th>OBS</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
       pautas.push({ class_id: classId, class_name: classInfo.ed_class_title, teacher_name: teacherName, html });
     }
 

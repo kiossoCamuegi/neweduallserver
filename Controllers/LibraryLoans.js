@@ -1,6 +1,8 @@
 'use strict';
 const { RegisterAuditAction } = require('./Auditory');
 const ExecuteQuery             = require('../Functions/ExecuteQuery');
+const { validateLoanInput } = require('../services/library/validation');
+const { createLoan, returnLoan, LibraryConflictError } = require('../services/library/circulation');
 
 /* ─────────────────────────────────────────────────────────────────────────────
    NOTAS DE MIGRAÇÃO NECESSÁRIAS (correr uma vez na base de dados):
@@ -56,6 +58,7 @@ const GetLoans = async (req, res) => {
       user_id,
       date_from,
       date_to,
+      year,
       limit  = 100,
       offset = 0,
     } = req.query;
@@ -67,6 +70,7 @@ const GetLoans = async (req, res) => {
     if (user_id)   { where += ' AND l.ed_loan_user_id = ?';                  PARAMS.push(user_id);   }
     if (date_from) { where += ' AND l.ed_loan_date >= ?';                    PARAMS.push(date_from); }
     if (date_to)   { where += ' AND l.ed_loan_date <= ?';                    PARAMS.push(`${date_to} 23:59:59`); }
+    if (year && /^\d{4}$/.test(String(year))) { where += ' AND YEAR(l.ed_loan_date) = ?'; PARAMS.push(Number(year)); }
 
     PARAMS.push(Number(limit), Number(offset));
 
@@ -83,8 +87,10 @@ const GetLoans = async (req, res) => {
       FROM eduall_library_loans l
       LEFT JOIN eduall_user_accounts u
              ON u.ed_user_account_id = l.ed_loan_user_id
+      LEFT JOIN eduall_library_exemplares ex
+             ON ex.ed_exemplar_id = l.ed_loan_exemplar_id
       LEFT JOIN eduall_library_books b
-             ON b.ed_library_book_id = l.ed_loan_exemplar_id
+             ON b.ed_library_book_id = ex.ed_exemplar_book_id
       ${where}
       ORDER BY l.ed_loan_date DESC
       LIMIT ? OFFSET ?`;
@@ -94,7 +100,7 @@ const GetLoans = async (req, res) => {
     });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao buscar empréstimos!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_LIST_FAILED', message: 'Falha ao buscar empréstimos!' });
   }
 };
 
@@ -136,7 +142,7 @@ const GetLoansKpis = async (req, res) => {
 
     res.status(200).json(rows[0] ?? {});
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao buscar KPIs!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_KPI_FAILED', message: 'Falha ao buscar indicadores!' });
   }
 };
 
@@ -155,7 +161,8 @@ const GetActiveLoansByUser = async (req, res) => {
         b.ed_library_book_title,
         b.ed_library_book_picture
       FROM eduall_library_loans l
-      LEFT JOIN eduall_library_books b ON b.ed_library_book_id = l.ed_loan_exemplar_id
+      LEFT JOIN eduall_library_exemplares ex ON ex.ed_exemplar_id = l.ed_loan_exemplar_id
+      LEFT JOIN eduall_library_books b ON b.ed_library_book_id = ex.ed_exemplar_book_id
       WHERE l.ed_loan_deleted = 0
         AND l.ed_loan_user_id = ?
         AND l.ed_loan_institute_code = ?
@@ -167,7 +174,7 @@ const GetActiveLoansByUser = async (req, res) => {
     });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao buscar empréstimos do utilizador!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_LIST_FAILED', message: 'Falha ao buscar empréstimos do utilizador!' });
   }
 };
 
@@ -186,7 +193,8 @@ const GetLoanHistoryByUser = async (req, res) => {
         b.ed_library_book_title,
         b.ed_library_book_picture
       FROM eduall_library_loans l
-      LEFT JOIN eduall_library_books b ON b.ed_library_book_id = l.ed_loan_exemplar_id
+      LEFT JOIN eduall_library_exemplares ex ON ex.ed_exemplar_id = l.ed_loan_exemplar_id
+      LEFT JOIN eduall_library_books b ON b.ed_library_book_id = ex.ed_exemplar_book_id
       WHERE l.ed_loan_deleted = 0
         AND l.ed_loan_user_id = ?
         AND l.ed_loan_institute_code = ?
@@ -197,7 +205,7 @@ const GetLoanHistoryByUser = async (req, res) => {
     });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao buscar histórico!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_HISTORY_FAILED', message: 'Falha ao buscar histórico!' });
   }
 };
 
@@ -243,7 +251,7 @@ const GetLibraryReaders = async (req, res) => {
     });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao buscar leitores da biblioteca!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_READER_LIST_FAILED', message: 'Falha ao buscar leitores!' });
   }
 };
 
@@ -276,7 +284,7 @@ const SearchBooksForLoan = async (req, res) => {
       { db: 'eduall_library_books', type: 'select', data: req });
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao pesquisar livros!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_BOOK_SEARCH_FAILED', message: 'Falha ao pesquisar livros!' });
   }
 };
 
@@ -290,78 +298,37 @@ const RegisterLoan = async (req, res) => {
   try {
     const institute = inst(req);
     const userId    = uid(req);
+    const validation = validateLoanInput(req.body);
+    if (!validation.valid) {
+      return res.status(422).json({
+        success: false,
+        code: 'LIBRARY_LOAN_INVALID',
+        message: 'Os dados do empréstimo são inválidos.',
+        fields: validation.errors,
+      });
+    }
     const {
       user_id,
       book_id,
-      loan_date        = new Date().toISOString().slice(0, 10),
+      exemplar_id,
+      loan_date = new Date().toISOString().slice(0, 10),
       return_date,
-      fine_amount      = 0,
+      fine_amount = 0,
       renewals_allowed = 1,
       notes,
     } = req.body;
-
-    if (!user_id || !book_id) {
-      return res.status(400).json({ success: false, message: 'Utilizador e livro são obrigatórios!' });
-    }
-    if (!return_date) {
-      return res.status(400).json({ success: false, message: 'Data de devolução é obrigatória!' });
-    }
-    if (new Date(return_date) < new Date(loan_date)) {
-      return res.status(400).json({ success: false, message: 'A data de devolução não pode ser anterior à data de empréstimo!' });
-    }
-
-    // ── 1. Verificar se utilizador pertence à escola ──────────────────────
-    const userCheck = await ExecuteQuery(res,
-      `SELECT u.ed_user_account_id, u.ed_user_account_name
-         FROM eduall_user_accounts u
-         INNER JOIN eduall_library_access la
-                 ON la.ed_library_access_user_id = u.ed_user_account_id
-                AND la.ed_library_access_institute_code = ?
-                AND la.ed_library_access_deleted = 0
-        WHERE u.ed_user_account_id = ?
-          AND u.ed_user_account_deleted = 0
-        LIMIT 1`,
-      [institute, user_id], true,
-      { db: 'eduall_user_accounts', type: 'select', data: req });
-
-    if (!userCheck.length) {
-      return res.status(403).json({ success: false, message: 'Utilizador não encontrado ou não pertence a esta escola!' });
-    }
-
-    // ── 2. Verificar multas pendentes ─────────────────────────────────────
-    const finesCheck = await ExecuteQuery(res,
-      `SELECT COUNT(*) AS total FROM eduall_library_fines
-        WHERE ed_fine_user_id = ? AND ed_fine_paid = 0 AND ed_fine_deleted = 0`,
-      [user_id], true,
-      { db: 'eduall_library_fines', type: 'select', data: req });
-
-    if (finesCheck[0]?.total > 0) {
-      return res.status(409).json({ success: false, message: `O utilizador tem ${finesCheck[0].total} multa(s) pendente(s). Regularize antes de efectuar o empréstimo.` });
-    }
-
-    // ── 3. Verificar limite de empréstimos activos ────────────────────────
-    const activeCheck = await ExecuteQuery(res,
-      `SELECT COUNT(*) AS total FROM eduall_library_loans
-        WHERE ed_loan_user_id = ? AND ed_loan_status IN ('em_curso','atrasado','renovado')
-          AND ed_loan_deleted = 0`,
-      [user_id], true,
-      { db: 'eduall_library_loans', type: 'select', data: req });
-
-    if (activeCheck[0]?.total >= MAX_ACTIVE_LOANS) {
-      return res.status(409).json({ success: false, message: `O utilizador atingiu o limite máximo de ${MAX_ACTIVE_LOANS} empréstimos activos.` });
-    }
-
-    // ── 4. Inserir empréstimo directamente sobre o livro ──────────────────
-    const result = await ExecuteQuery(res,
-      `INSERT INTO eduall_library_loans (
-         ed_loan_user_id, ed_loan_exemplar_id, ed_loan_date,
-         ed_loan_limit_date, ed_loan_status, ed_loan_renewals_allowed,
-         ed_loan_renewals_count, ed_loan_notes, ed_loan_fine_amount,
-         ed_loan_registered_by, ed_loan_institute_code
-       ) VALUES (?, ?, ?, ?, 'em_curso', ?, 0, ?, ?, ?, ?)`,
-      [user_id, book_id, loan_date, return_date,
-       renewals_allowed, notes || null, Number(fine_amount) || 0, userId, institute],
-      false, { db: 'eduall_library_loans', type: 'insert', data: req });
+    const result = await createLoan({
+      institute,
+      registeredBy: userId,
+      userId: user_id,
+      bookId: book_id,
+      exemplarId: exemplar_id,
+      loanDate: loan_date,
+      returnDate: return_date,
+      renewalsAllowed: renewals_allowed,
+      notes: notes || null,
+      fineAmount: Number(fine_amount) || 0,
+    });
 
     await RegisterAuditAction({
       session: req.session, action: 1,
@@ -374,9 +341,15 @@ const RegisterLoan = async (req, res) => {
       loan_id:     result.insertId,
       loan_number: `EMP-${String(result.insertId).padStart(4, '0')}`,
       limit_date:  return_date,
+      exemplar_id: result.exemplarId,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao registar empréstimo!', error: error.message });
+    const stable = error instanceof LibraryConflictError;
+    res.status(stable ? error.status : 500).json({
+      success: false,
+      code: stable ? error.code : 'LIBRARY_LOAN_CREATE_FAILED',
+      message: stable ? error.message : 'Não foi possível registar o empréstimo.',
+    });
   }
 };
 
@@ -468,7 +441,7 @@ const EditLoan = async (req, res) => {
 
     res.status(200).json({ success: true });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao editar empréstimo!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_UPDATE_FAILED', message: 'Falha ao editar empréstimo!' });
   }
 };
 
@@ -482,75 +455,31 @@ const ReturnLoan = async (req, res) => {
   try {
     const { ID }    = req.params;
     const institute = inst(req);
-
-    const loanRows = await ExecuteQuery(res,
-      `SELECT ed_loan_id, ed_loan_user_id, ed_loan_status,
-              ed_loan_limit_date, ed_loan_fine_amount
-         FROM eduall_library_loans
-        WHERE ed_loan_id = ? AND ed_loan_deleted = 0 AND ed_loan_institute_code = ?`,
-      [ID, institute], true,
-      { db: 'eduall_library_loans', type: 'select', data: req });
-
-    if (!loanRows.length) return res.status(404).json({ success: false, message: 'Empréstimo não encontrado!' });
-
-    const loan = loanRows[0];
-    if (loan.ed_loan_status === 'devolvido') {
-      return res.status(409).json({ success: false, message: 'Este empréstimo já foi devolvido.' });
-    }
-
-    const returnDate = new Date().toISOString().slice(0, 10);
-    const wasLate     = new Date(returnDate) > new Date(loan.ed_loan_limit_date);
-    const fineAmount  = Number(loan.ed_loan_fine_amount) || 0;
-    const shouldFine  = wasLate && fineAmount > 0;
-
-    // ── 1. Marcar a devolução/pagamento — isto TEM de acontecer sempre que
-    //       os dados são válidos, independentemente do que se passar a seguir
-    //       com o registo (opcional) na tabela de multas. ────────────────────
-    await ExecuteQuery(res,
-      `UPDATE eduall_library_loans
-          SET ed_loan_status = 'devolvido',
-              ed_loan_return_date = NOW(),
-              ed_loan_return_notes = ?,
-              ed_loan_was_late = ?
-        WHERE ed_loan_id = ? AND ed_loan_institute_code = ?`,
-      [req.body.return_notes || null, wasLate ? 1 : 0, ID, institute],
-      false, { db: 'eduall_library_loans', type: 'update', data: req });
-
-    // ── 2. Registo (best-effort) na tabela eduall_library_fines. Isolado
-    //       num try/catch próprio: se a tabela não existir ou tiver colunas
-    //       diferentes das assumidas, isto NÃO deve fazer falhar o pagamento
-    //       que já foi confirmado no passo 1 acima. ────────────────────────
-    let fineLogWarning = null;
-    if (shouldFine) {
-      try {
-        await ExecuteQuery(res,
-          `INSERT INTO eduall_library_fines (
-             ed_fine_user_id, ed_fine_loan_id, ed_fine_amount, ed_fine_reason,
-             ed_fine_paid, ed_fine_deleted, ed_fine_institute_code, ed_fine_date
-           ) VALUES (?, ?, ?, ?, 0, 0, ?, NOW())`,
-          [loan.ed_loan_user_id, ID, fineAmount,
-           `Devolução em atraso do empréstimo EMP-${String(ID).padStart(4, '0')}`, institute],
-          false, { db: 'eduall_library_fines', type: 'insert', data: req });
-      } catch (fineErr) {
-        fineLogWarning = fineErr.message;
-      }
-    }
+    const outcome = await returnLoan({
+      institute,
+      loanId: ID,
+      returnNotes: req.body.return_notes || null,
+    });
 
     await RegisterAuditAction({
       session: req.session, action: 2,
       form: 'Empréstimo de Biblioteca',
-      description: `Registou devolução do empréstimo ID ${ID}${wasLate ? ' (com atraso)' : ''}${shouldFine ? ` — multa de ${fineAmount} aplicada${fineLogWarning ? ' (falha ao registar em eduall_library_fines)' : ''}` : ''}`,
+      description: `Registou devolução do empréstimo ID ${ID}${outcome.wasLate ? ' (com atraso)' : ''}`,
     });
 
     res.status(200).json({
       success: true,
-      was_late: wasLate,
-      fine_applied: shouldFine && !fineLogWarning,
-      fine_amount: shouldFine ? fineAmount : 0,
-      ...(fineLogWarning ? { fine_log_warning: fineLogWarning } : {}),
+      was_late: outcome.wasLate,
+      fine_applied: outcome.fineAmount > 0,
+      fine_amount: outcome.fineAmount,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao registar devolução!', error: error.message });
+    const stable = error instanceof LibraryConflictError;
+    res.status(stable ? error.status : 500).json({
+      success: false,
+      code: stable ? error.code : 'LIBRARY_LOAN_RETURN_FAILED',
+      message: stable ? error.message : 'Não foi possível registar a devolução.',
+    });
   }
 };
 
@@ -597,7 +526,7 @@ const RenewLoan = async (req, res) => {
 
     res.status(200).json({ success: true, new_limit_date: newLimitDate });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao renovar empréstimo!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_RENEW_FAILED', message: 'Falha ao renovar empréstimo!' });
   }
 };
 
@@ -623,7 +552,7 @@ const DeleteLoan = async (req, res) => {
 
     res.status(200).json({ success: true });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Falha ao remover empréstimo!', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_LOAN_DELETE_FAILED', message: 'Falha ao remover empréstimo!' });
   }
 };
 

@@ -5,6 +5,7 @@ const ExecuteQuery = require("./ExecuteQuery");
 const nodeMailer = require("nodemailer");  
 const { MailOptions } = require("./MailOptions");
 const moment = require("moment");
+const { requireFactplusApiKey } = require("../config/vendorSecrets");
  
 
 
@@ -35,10 +36,11 @@ const BODY = {
   ]
 };
  
-// Configurações via variáveis de ambiente
 const API_URL = "https://api.factplus.co.ao";
-const API_KEY = "68239c81300471aeeb2e8354f279f8ba";  
 
+function getFactplusApiKey() {
+  return requireFactplusApiKey();
+}
 
  
 async function FACTPLUS_GenerateDocumentBody(req, res, observation, items) {
@@ -182,8 +184,9 @@ const FACTPLUS_registerAndNotifyIfNeeded = async (reference, req, res) => {
 
 async function FACTPLUS_createDocumentFunction(data, req, res) {
   try {
+    const apiKey = getFactplusApiKey();
     // 1. Criar documento
-    const payloadCreate = { apicall: 'CREATE', apikey: API_KEY, ...data };
+    const payloadCreate = { apicall: 'CREATE', apikey: apiKey, ...data };
     const createResp = await axios.post(API_URL, payloadCreate, {
       headers: { 'Content-Type': 'application/json' }
     });
@@ -194,7 +197,7 @@ async function FACTPLUS_createDocumentFunction(data, req, res) {
     // 2. Alterar para "sent"
     await axios.post(API_URL, {
       apicall: 'ALTER',
-      apikey: API_KEY,
+      apikey: apiKey,
       document: { reference, type: data.document.type, status: 'sent' }
     }, {
       headers: { 'Content-Type': 'application/json' }
@@ -265,7 +268,7 @@ async function FACTPLUS_createDocumentFunction(data, req, res) {
     };
 
   } catch (error) {
-    res.status(500).json({
+    res.status(error.status || 500).json({
       success: false,
       message: "Falha ao criar fatura ou registrar ficheiro",
       error: error.message
@@ -276,14 +279,15 @@ async function FACTPLUS_createDocumentFunction(data, req, res) {
 
 const FACTPLUS_getPdfLink = async (req, res) => {
   try {
+    const apiKey = getFactplusApiKey();
     const { reference, type } = req.body;
     if (!reference || !type) return res.status(400).json({ msg: 'reference e type são obrigatórios' });
-    const resp = await axios.post(API_URL, { apicall: 'VIEW', apikey: API_KEY, document: { reference, type } }, { headers: { 'Content-Type': 'application/json' } });
+    const resp = await axios.post(API_URL, { apicall: 'VIEW', apikey: apiKey, document: { reference, type } }, { headers: { 'Content-Type': 'application/json' } });
     const link = resp.data;
     if (!link) return res.status(404).json({ msg: 'Link PDF não encontrado' });
     return res.json({linkpdf:"https://app.factplus.co.ao/pdf/invoices/"+reference});
   } catch (err) {
-    return res.status(500).json({ msg: 'Erro obter link PDF', error: err.message });
+    return res.status(err.status || 500).json({ msg: err.code === "FACTPLUS_CONFIGURATION_ERROR" ? err.message : 'Erro obter link PDF', error: err.message });
   }
 };
 

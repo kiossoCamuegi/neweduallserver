@@ -3,6 +3,7 @@
 const express = require("express");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const { isHigherEducationLegacyType } = require("../services/institutionProfile");
 
 const router = express.Router();
 
@@ -713,7 +714,7 @@ const getStudentFullBasicData = async (req, res, studentId) => {
   let query;
   let params;
 
-  if (instituteType === 0) {
+  if (!isHigherEducationLegacyType(instituteType)) {
     // Escola
     query = `
       SELECT * FROM eduall_students 

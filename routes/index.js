@@ -22,6 +22,8 @@ const { CheckExistentEmail, getSingleUserData, GetUserAccounAccess, getUsers, Lo
      UpdateUserAccountWhileLoggedin,
      ResetUserPasswordWhileLoggedin,   GoogleAuth} = require("../Controllers/Users");
 const VerifyToken  = require("../middleware/VerifyToken"); 
+const { getCurrentInstitutionProfile } = require("../Controllers/InstitutionProfile");
+const RequireHigherEducationInstitution = require("../middleware/RequireHigherEducationInstitution");
 const {
   loginIpLimiter,
   loginCodeLimiter,
@@ -100,6 +102,7 @@ const { RegisteraDS, addAlbum } = require("../Controllers/Ads");
 const { RegisterStudentExamCalendar, GetExamsCalendar, GetExamsCalendarByClass, UpdateStudentExamCalendar, DeleteStudentExamCalendar, GetSingleExamCalendar } = require("../Controllers/StudentExamsCalendar");
 const { RegisterEnrollment, GetEnrolledStudents, EnrolledStudentDelete, GetSingleEnrolledStudent, GetSingleEnrolledStudentByCode, EnrolledStudentUpdate } = require("../Controllers/Enrollments");
 const { RegisterInstituteUserAccount, GetInstituteUserAccounts, GetInstituteUserAccountsPage, GetInstituteUserAccountsSummary, GetSingleInstituteUserAccount, DeleteUserInstituteAccount, UpdateInstituteUserAccount, GetAccessMenuCatalog, UpdateAccountPermissions } = require("../Controllers/InstituteAccounts");
+const { CloneCustomMenu, EffectiveCustomMenus, ListCustomMenus, SaveCustomMenu, ToggleCustomMenu } = require("../Controllers/CustomMenus");
 const SendEmailMessage = require("../Controllers/SendEmailMessage");
 const { RegisterPublication, GetPostsForCurrentUser, GetCurrentUserPosts, GetUserPostsByContacts } = require("../Controllers/Posts");
 const { UpdateCurrentUserInstitute, GetCurrentUserData, UpdateNetworkMode, GetCurrentNetworkMode } = require("../Controllers/GetCurrentUserData");
@@ -114,7 +117,27 @@ const { MakeUserContactRequest, CheckUserContactRequest } = require("../Controll
 const { RegisterProfilePageVisitor } = require("../Controllers/ProfilePageViews");
 const CalculateRemainingDays = require("../config/CalculateRemainingDays");
 const { DATABASE } = require("../config/Database");
+const { ensureLibrarySchema } = require("../services/library/schema");
 const router = express.Router();
+const EducationRequirements = require("./EducationRequirements");
+router.use("/api", VerifyToken, EducationRequirements);
+router.get("/api/institution/profile", VerifyToken, getCurrentInstitutionProfile);
+// Library-specific, additive schema gate. It is intentionally not a global
+// schema catalogue and never drops or renames an existing table/column.
+router.use(
+  [
+    "/edualllibrary",
+    "/edualllibrarybooks",
+    "/edualllibrarybookregister",
+    "/edualllibrarybookmove",
+    "/edualllibraryexemplar",
+    "/edualllibraryRFID",
+    "/edualllibraryloans",
+    "/edualllibraryreservations",
+    "/api/edualllibrary",
+  ],
+  ensureLibrarySchema
+);
  const jwt   = require("jsonwebtoken");     
 const { GetLessonsReviewsByLesson } = require("../Controllers/LessonReviews");
 const { GetLessonsCommentsByLesson } = require("../Controllers/LessonContentComments");
@@ -150,6 +173,10 @@ const {
   GetAllAuditActionsByInstitute,
   GetInstitutionAuditPage,
   GetInstitutionAuditSummary,
+  GetAuditExperiencePage,
+  GetAuditDashboard,
+  GetAuditEventDetail,
+  ExportAuditEvents,
 } = require("../Controllers/Auditory");
 const {
   RequirePrincipalPortalAccess,
@@ -279,6 +306,8 @@ const {
   GetLoansKpis,
   GetActiveLoansByUser,
   GetLoanHistoryByUser, 
+  GetLibraryReaders,
+  SearchBooksForLoan,
   RegisterLoan, 
   ReturnLoan,
   RenewLoan,
@@ -485,6 +514,12 @@ router.get('/eduallinstituteuseraccountsget/get', VerifyToken, GetInstituteUserA
 router.get('/eduallinstituteuseraccounts/page/get', VerifyToken, GetInstituteUserAccountsPage);
 router.get('/api/access-control/catalog', VerifyToken, GetAccessMenuCatalog);
 router.put('/api/access-control/accounts/:id', VerifyToken, UpdateAccountPermissions);
+router.get('/api/access-control/custom-menus', VerifyToken, ListCustomMenus);
+router.post('/api/access-control/custom-menus', VerifyToken, SaveCustomMenu);
+router.get('/api/access-control/custom-menus/effective', VerifyToken, EffectiveCustomMenus);
+router.put('/api/access-control/custom-menus/:id', VerifyToken, SaveCustomMenu);
+router.post('/api/access-control/custom-menus/:id/clone', VerifyToken, CloneCustomMenu);
+router.patch('/api/access-control/custom-menus/:id/active', VerifyToken, ToggleCustomMenu);
 router.get('/eduallinstituteuseraccounts/summary/get', VerifyToken, GetInstituteUserAccountsSummary);
 
 
@@ -495,6 +530,8 @@ router.get('/edualllibraryloans/get', VerifyToken, GetLoans);
 router.get('/edualllibraryloans/kpis', VerifyToken, GetLoansKpis);
 router.get('/edualllibraryloans/active/:USER_ID', VerifyToken, GetActiveLoansByUser);
 router.get('/edualllibraryloans/history/:USER_ID', VerifyToken, GetLoanHistoryByUser); 
+router.get('/edualllibraryloans/readers', VerifyToken, GetLibraryReaders);
+router.get('/edualllibraryloans/books/search', VerifyToken, SearchBooksForLoan);
 router.post('/edualllibraryloans/register', VerifyToken, RegisterLoan); 
 router.put('/edualllibraryloans/return/:ID', VerifyToken, ReturnLoan);
 router.put('/edualllibraryloans/renew/:ID', VerifyToken, RenewLoan);
@@ -1084,9 +1121,9 @@ router.post('/eduallquarterlynotesregister/post', VerifyToken ,   RegisterQuarte
 
 
 
-router.get("/eduallsemester-notes/list/:SEMESTER/:SUBJECT/:CLASS",VerifyToken ,   ListSemesterNotes);
+router.get("/eduallsemester-notes/list/:SEMESTER/:SUBJECT/:CLASS",VerifyToken , RequireHigherEducationInstitution(), ListSemesterNotes);
 router.get("/eduallquarterly-notes/list/:QUARTER/:SUBJECT/:CLASS", VerifyToken , ListQuarterlyNotes); 
-router.post("/eduallsemester-notes/upsert", VerifyToken ,  RegisterSemesterNote);
+router.post("/eduallsemester-notes/upsert", VerifyToken , RequireHigherEducationInstitution(), RegisterSemesterNote);
 router.post("/eduallquarterly-notes/upsert", VerifyToken ,  RegisterQuarterlyNote);
 
 
@@ -1114,22 +1151,22 @@ router.put("/eduallinstituteupdate/update/:ID", VerifyToken, InstituteUpdate);
 // ===========================
 
 // Notas por semestre e subclasses
-router.get('/eduallsemesternotesbysubclasssm/get/', VerifyToken, GetsingleSemesterNotebYQrtSub);
-router.get("/eduallsinglesemesternotebysemsubcls/get/:SEMESTER,:SUBJECT,:CLASS", VerifyToken,  GetsingleSemesterNotebYQrtSub); 
-router.get("/eduallsinglesemesternotebysmtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:SEMESTER,:CLASS", VerifyToken, GetSingleSemesterNotebYSubStdQrtTypeClass);
-router.get("/eduallgetsemesternotebyid/get/:ID", VerifyToken,  GetsingleSemesterNoteByID);
-router.get("/eduallgetstudentsemesternotesbyclassandsemester/get/:STUDENT,:SEMESTER,:CLASS", VerifyToken,  GetsingleStudentSemesterNotebYCls);
-router.get("/eduallstudent/all-subjects-notes/:student_id/:class_id/:semester", VerifyToken,  GetAllSubjectsNotesByStudent);
-router.get("/eduall/notes/all-by-trimester/:semester", VerifyToken,  GetAllNotesByTrimester);
-router.get("/eduallgetsinglestudentsemesternote/:STUDENTCODE",  VerifyToken,   GetsingleSemesterNote)
+router.get('/eduallsemesternotesbysubclasssm/get/', VerifyToken, RequireHigherEducationInstitution(), GetsingleSemesterNotebYQrtSub);
+router.get("/eduallsinglesemesternotebysemsubcls/get/:SEMESTER,:SUBJECT,:CLASS", VerifyToken, RequireHigherEducationInstitution(), GetsingleSemesterNotebYQrtSub); 
+router.get("/eduallsinglesemesternotebysmtsubstdqrttypeclass/get/:SUBJECT,:STUDENT,:SEMESTER,:CLASS", VerifyToken, RequireHigherEducationInstitution(), GetSingleSemesterNotebYSubStdQrtTypeClass);
+router.get("/eduallgetsemesternotebyid/get/:ID", VerifyToken, RequireHigherEducationInstitution(), GetsingleSemesterNoteByID);
+router.get("/eduallgetstudentsemesternotesbyclassandsemester/get/:STUDENT,:SEMESTER,:CLASS", VerifyToken, RequireHigherEducationInstitution(), GetsingleStudentSemesterNotebYCls);
+router.get("/eduallstudent/all-subjects-notes/:student_id/:class_id/:semester", VerifyToken, RequireHigherEducationInstitution(), GetAllSubjectsNotesByStudent);
+router.get("/eduall/notes/all-by-trimester/:semester", VerifyToken, RequireHigherEducationInstitution(), GetAllNotesByTrimester);
+router.get("/eduallgetsinglestudentsemesternote/:STUDENTCODE",  VerifyToken, RequireHigherEducationInstitution(), GetsingleSemesterNote)
 router.get("/eduallclasses/subjects/byclass/:classID", VerifyToken,  GetClassSubjectsByClassID); 
 
 router.get("/eduallclasses/subjects/byclass2/:classID", VerifyToken,  GetClassSubjectsFromClassTableByClassID); 
 
  
-router.post("/eduallregistersemesternotes/post/", VerifyToken, RegisterSemesterNote);
-router.put("/eduallsemesternotesupdate/update/:ID", VerifyToken, SemesterNoteUpdate); 
-router.put("/eduallsemesternotesdelete/delete/:ID", VerifyToken, SemesterNoteDelete);
+router.post("/eduallregistersemesternotes/post/", VerifyToken, RequireHigherEducationInstitution(), RegisterSemesterNote);
+router.put("/eduallsemesternotesupdate/update/:ID", VerifyToken, RequireHigherEducationInstitution(), SemesterNoteUpdate); 
+router.put("/eduallsemesternotesdelete/delete/:ID", VerifyToken, RequireHigherEducationInstitution(), SemesterNoteDelete);
 
 // Notas dos exames por classe e matéria
 router.get("/eduallgetstudentexamscorebyclassubject/:SUBJECT,:STUDENT,:CLASS", VerifyToken,  GetsingleStudentExamNotebYSubStCls);
@@ -1541,7 +1578,7 @@ router.post("/eduallpublicationregister/post", VerifyToken, RegisterPublication)
 
 router.get("/eduallgetpostforcurrentuser/get", VerifyToken, GetPostsForCurrentUser);
 router.get("/eduallgetcurrentuiserposts/get", VerifyToken, GetCurrentUserPosts);
-router.get("/eduallgetpostsbyusercontactsandfollowers/get", GetUserPostsByContacts);
+router.get("/eduallgetpostsbyusercontactsandfollowers/get", VerifyToken, GetUserPostsByContacts);
 
 //////////////////////////
 // ===== EMAILS/SMS =====
@@ -1685,6 +1722,10 @@ router.get("/eduall_mn_getstatebycountry/get/:ID", VerifyToken, GetStatesByCount
 router.get("/eduallgetcurrentinstituteauditory/get", VerifyToken, GetAllAuditActionsByInstitute); 
 router.get("/eduallauditory/page/get", VerifyToken, GetInstitutionAuditPage);
 router.get("/eduallauditory/summary/get", VerifyToken, GetInstitutionAuditSummary);
+router.get("/api/audit/events", VerifyToken, GetAuditExperiencePage);
+router.get("/api/audit/dashboard", VerifyToken, GetAuditDashboard);
+router.get("/api/audit/export", VerifyToken, ExportAuditEvents);
+router.get("/api/audit/events/:id", VerifyToken, GetAuditEventDetail);
 
 router.get("/api/principal-portal/dashboard/summary", VerifyToken, RequirePrincipalPortalAccess, GetDashboardSummary);
 router.get("/api/principal-portal/goals", VerifyToken, RequirePrincipalPortalAccess, GetGoals);
@@ -1871,8 +1912,8 @@ router.post('/api/grades/quarterly/check', VerifyToken, ERP.QuarterlyNotesCheck)
 router.post('/api/grades/quarterly/insert', VerifyToken, ERP.QuarterlyNotesInsert);
 
 // Notas semestrais
-router.post('/api/grades/semester/check', VerifyToken, ERP.SemesterNotesCheck);
-router.post('/api/grades/semester/insert', VerifyToken, ERP.SemesterNotesInsert);
+router.post("/api/grades/semester/check", VerifyToken, RequireHigherEducationInstitution(), ERP.SemesterNotesCheck);
+router.post("/api/grades/semester/insert", VerifyToken, RequireHigherEducationInstitution(), ERP.SemesterNotesInsert);
 
 // Serviços
 router.post('/api/services/check', VerifyToken, ERP.ServicesCheck);
@@ -1945,6 +1986,29 @@ router.post('/eduallstudentbalancedeposit/post', VerifyToken, DepositStudentBala
 router.post('/eduallstudentbalanceconsume/post', VerifyToken, DeductStudentBalance);   
 router.put('/eduallstudentbalancelog/put/:logId', VerifyToken, UpdateBalanceLog);
 router.delete('/eduallstudentbalancelog/delete/:logId', VerifyToken, DeleteBalanceLog);
+
+const {
+  ListAreas, SaveArea, RegisterDevice, ListDevices, AssignTag, LookupTag,
+  QuickPayment, ReaderPayment, OfflineEvent, Reverse, Adjust, ListTransactions, Receipt
+} = require("../Controllers/RfidWallet");
+
+// RFID wallet: operator endpoints use the normal authenticated tenant session.
+// Reader endpoints authenticate with the device credential; they never accept
+// a reader-supplied monetary balance or debit while connectivity is absent.
+router.get("/api/rfid-wallet/areas", VerifyToken, ListAreas);
+router.post("/api/rfid-wallet/areas", VerifyToken, SaveArea);
+router.put("/api/rfid-wallet/areas/:areaId", VerifyToken, SaveArea);
+router.get("/api/rfid-wallet/devices", VerifyToken, ListDevices);
+router.post("/api/rfid-wallet/devices", VerifyToken, RegisterDevice);
+router.post("/api/rfid-wallet/tags/assign", VerifyToken, AssignTag);
+router.get("/api/rfid-wallet/tags/:tag", VerifyToken, LookupTag);
+router.post("/api/rfid-wallet/payments/quick", VerifyToken, QuickPayment);
+router.get("/api/rfid-wallet/transactions", VerifyToken, ListTransactions);
+router.get("/api/rfid-wallet/transactions/:transactionId/receipt", VerifyToken, Receipt);
+router.post("/api/rfid-wallet/transactions/:transactionId/reverse", VerifyToken, Reverse);
+router.post("/api/rfid-wallet/adjustments", VerifyToken, Adjust);
+router.post("/api/rfid-reader/transaction", ReaderPayment);
+router.post("/api/rfid-reader/offline-event", OfflineEvent);
  
 
  

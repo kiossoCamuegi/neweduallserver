@@ -1,5 +1,10 @@
 {
   "GET /": "public-platform",
+  "GET /health": "public-health",
+  "GET /public/school-branding": "public-tenant-branding",
+  "GET /api/public/school-branding": "public-tenant-branding",
+  "GET /api/public/tenant-context": "public-tenant-context",
+  "GET /tenant-assets/:filename": "public-tenant-branding",
   "GET /token": "public-auth",
   "GET /eduallgetuserimagebyuser/get/:EMAIL": "public-profile-image",
   "POST /eduallusersaccountsignup/post": "public-auth",
@@ -11,6 +16,17 @@
   "POST /edualluseraccountverificationcode/post": "public-auth",
   "DELETE /logout": "public-auth",
   "POST /edualldebugfeedback/post/": "public-feedback",
-  "GET /eduallgetpostsbyusercontactsandfollowers/get": "public-social",
-  "GET /eduallgetsinglecppagebycd/get/:CODE": "public-page"
+  "GET /eduallgetsinglecppagebycd/get/:CODE": "public-page",
+  "GET /eduallgoogleuserauthentication/signin": "public-oauth",
+  "GET /eduallgoogleuserauthentication/signup": "public-oauth",
+  "GET /login/success": "public-oauth",
+  "GET /auth/googlesignin/callback": "public-oauth",
+  "GET /auth/googlesignup/callback": "public-oauth",
+  "GET /auth/failure": "public-oauth",
+  "GET /eduallgoogleauthentication/signin": "public-oauth",
+  "GET /eduallgoogleauthentication/signup": "public-oauth",
+  "GET /eduallfacebookuserauthentication/signin": "public-oauth",
+  "GET /auth/facebook/callback": "public-oauth",
+  "GET /eduallfacebookauthentication/signin": "public-oauth",
+  "GET /eduallfacebookauthentication/signup": "public-oauth"
 }

@@ -252,6 +252,11 @@ const ExecuteQuery = async (res, sql, params = [], isSelect = true, audit) => {
     || ""
   ).trim();
   const scoped = scopeTenantSql(sql, tenantCode);
+  if (scoped.reason === "TENANT_REQUIRED") {
+    const error = new Error("Tenant context is required for tenant-scoped queries.");
+    error.code = "TENANT_REQUIRED";
+    throw error;
+  }
   const effectiveSql = scoped.sql;
   let mode = "online";
   let forcedOnline = false;
@@ -298,9 +303,9 @@ const ExecuteQuery = async (res, sql, params = [], isSelect = true, audit) => {
     // (evita SQLITE_READONLY quando o ficheiro está read-only)
     return await mysqlExecute(effectiveSql, params, isSelect);
   } catch (err) {
-    console.error("[DB ERROR]", err.message);
-    console.error("SQL:", effectiveSql);
-    console.error("PARAMS:", params);
+    // Never emit SQL, query parameters, user data or token-bearing request
+    // state to process logs. Controllers return stable operation codes.
+    console.error("[DB ERROR]", err.code || "QUERY_FAILED");
     throw err;
   }
 };

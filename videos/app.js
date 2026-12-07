@@ -9,8 +9,8 @@
    const cors = require("cors");
    const passport = require("passport");
    const session = require("express-session");
-   const mysql = require("mysql");
    const MySQLStore = require("express-mysql-session")(session);
+   const { getVideosConfiguration } = require("./config");
    const Sanitize = require('./middleware/Sanitize');
    const RandomStrings = require('./config/RandomStrings');
    const SocketSession = require("express-socket.io-session");
@@ -23,12 +23,13 @@
    dotenv.config({ path: path.join(__dirname, './.env') });
    
    const CODE = RandomStrings();
-   const mainUrl = process.env.APP_CLIENT_URL;
+   const videosConfig = getVideosConfiguration();
+   const mainUrl = process.env.APP_CLIENT_URL || "";
    const expiryDate = 1000 * 60 * 60 * 24 * 31; // 31 dias
    
    // --- Configuração CORS GLOBAL ---
    // Permitir vários domínios conforme necessidade
-   const allowedOrigins =  mainUrl
+   const allowedOrigins = mainUrl ? [mainUrl.replace(/\/$/, "")] : [];
    
    app.use(cors({
      origin: function (origin, callback) {
@@ -36,7 +37,7 @@
          console.log("[⚠️ CORS] Requisição sem origin (ex: curl ou mobile app)");
          return callback(null, true);
        }
-       if (allowedOrigins.includes(origin)) {
+       if (allowedOrigins.includes(origin.replace(/\/$/, ""))) {
          return callback(null, true);
        } else {
          console.warn(`[❌ CORS] Origin não permitida: ${origin}`);
@@ -48,52 +49,28 @@
      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
    }));
     
-   const dbOptions =  {
-  connectionLimit: 10,
-  password: "q!s&$AXo@{dc",
-  user: "eduallpt_andre",
-  database: "eduallpt_institutes",
-  host: "cpanel155.dnscpanel.com",
-  charset: "utf8mb4",
-};
-   
-   let sessionConnection;
-   function handleDisconnect() {
-     sessionConnection = mysql.createConnection(dbOptions);
-     sessionConnection.connect(err => {
-       if (err) {
-         console.error('[❌ DB CONN ERROR]:', err);
-         setTimeout(handleDisconnect, 2000); // tenta reconectar após 2s
-       } else {
-         console.log("[ DB CONN OK]");
-       }
+   if (videosConfig.errors.length) {
+     const message = `Videos service configuration error: missing ${videosConfig.errors.join(", ")}`;
+     console.error(`[❌ CONFIG] ${message}`);
+     app.use((req, res) => res.status(503).json({ error: message }));
+   } else {
+     if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+     const sessionStore = new MySQLStore(videosConfig.dbOptions);
+     const appSession = session({
+       name: process.env.SESSION_COOKIE_NAME || "eduall.sid",
+       secret: videosConfig.sessionSecret,
+       resave: false,
+       saveUninitialized: false,
+       store: sessionStore,
+       cookie: {
+         httpOnly: true,
+         maxAge: expiryDate,
+         secure: process.env.NODE_ENV === "production",
+         sameSite: "lax",
+       },
      });
-     sessionConnection.on('error', err => {
-       if (err.code === 'PROTOCOL_CONNECTION_LOST') {
-         console.warn('[⚠️ Reconnecting MySQL]');
-         handleDisconnect();
-       } else {
-         throw err;
-       }
-     });
+     app.use(appSession);
    }
-   handleDisconnect();
-   
-   const sessionStore = new MySQLStore({}, sessionConnection);
-   
-   const appSession = session({
-     secret: 'somerandom',
-     resave: false,
-     saveUninitialized: false,
-     store: sessionStore,
-     cookie: {
-       httpOnly: true,
-       maxAge: expiryDate,
-       secure: false // true em produção com HTTPS
-     }
-   });
-   
-   app.use(appSession);
    
    // Middleware para bloquear acesso direto não autorizado (revisado)
    app.use((req, res, next) => {
@@ -176,22 +153,6 @@
    });
    
    // Teste de sessão
-   app.get('/hits', (req, res) => {
-     if (req.session.hits) {
-       res.status(200).json({
-         sessionData: req.session.hits,
-         views: req.session.views
-       });
-     } else {
-       res.status(200).json("SESSION NOT FOUND!");
-     }
-   });
-   
-   app.post('/hits', (req, res) => {
-     req.session.hits = { email: req.body.email, password: req.body.password };
-     res.status(200).json(req.session.hits);
-   });
-   
    const HTTPApp = require('http').createServer(app);
    require("./Sockets/SocketMain");
    

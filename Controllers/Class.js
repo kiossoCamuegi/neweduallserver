@@ -3,6 +3,7 @@ const ExecuteQuery = require("../Functions/ExecuteQuery");
 const Cache = require("../Functions/CacheRoutes");
 const CacheKeys = require("../Functions/CacheKeys");
 const { RegisterAuditAction } = require("./Auditory");
+const { isHigherEducationLegacyType } = require("../services/institutionProfile");
 
 const CLASS_CACHE_TTL = 300; // listas com contagens/capacidade: TTL curto
 
@@ -1596,7 +1597,7 @@ const FetchInstituteType = async (req, res, instituteCode) => {
     true,
     { db: "eduall_institutes", type: "select", data: req }
   );
-  return Number(rows?.[0]?.ed_institute_type) === 1; // true = baseado em faculdade/curso
+  return isHigherEducationLegacyType(rows?.[0]?.ed_institute_type);
 };
 
 /* ─────────────────────────── GEMINI: sugestão de modelos ─────────────────────────── */

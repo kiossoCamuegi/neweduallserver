@@ -1,7 +1,10 @@
 "use strict";
 
-const ExecuteQuery = require("../Functions/ExecuteQuery");
 const catalog = require("../config/accessMenuCatalog.generated.json");
+
+function executeQuery(...args) {
+  return require("../Functions/ExecuteQuery")(...args);
+}
 
 const ACTIONS = new Set(catalog.actions);
 const MODULES = new Map(
@@ -43,7 +46,7 @@ function normalizeAction(action) {
 
 async function ensureAccessPermissionsColumn(res, req) {
   if (columnReady) return;
-  const rows = await ExecuteQuery(
+  const rows = await executeQuery(
     res,
     `SELECT COUNT(*) AS total
        FROM INFORMATION_SCHEMA.COLUMNS
@@ -55,7 +58,7 @@ async function ensureAccessPermissionsColumn(res, req) {
     { db: "eduall_user_access", type: "select", data: req }
   );
   if (Number(rows?.[0]?.total || 0) === 0) {
-    await ExecuteQuery(
+    await executeQuery(
       res,
       `ALTER TABLE eduall_user_access
        ADD COLUMN ed_user_access_permissions_json LONGTEXT NULL`,
@@ -173,6 +176,14 @@ function permissionActionAllowed(access, moduleId, action) {
   return Boolean(modulePermissions.actions?.[normalizeAction(action)]);
 }
 
+function permissionMenuActionAllowed(access, moduleId, menuId, action) {
+  const permissions = getGranularPermissions(access);
+  if (!permissions || !menuId) return true;
+  const menu = permissions.modules[normalizeModuleId(moduleId)]?.menus?.[menuId];
+  if (!menu) return false;
+  return Boolean(menu[normalizeAction(action)]);
+}
+
 function permissionsToLegacyColumns(permissions) {
   const normalized = sanitizePermissions(permissions);
   const values = {};
@@ -200,6 +211,7 @@ module.exports = {
   normalizeAction,
   normalizeModuleId,
   permissionActionAllowed,
+  permissionMenuActionAllowed,
   permissionsToLegacyColumns,
   sanitizePermissions,
   serializePermissions,

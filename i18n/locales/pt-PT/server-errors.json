@@ -1,0 +1,5 @@
+{
+  "OPERATION_SUCCESS": "Operação concluída com sucesso.",
+  "RATE_LIMITED": "Demasiados pedidos. Aguarde e tente novamente.",
+  "SMS_FEE_OVERDUE": "EduAll | O/A aluno(a) {{name}} ({{className}}) tem {{months}} de propina em atraso ({{daysLate}} dia(s) útil/úteis). Multa: {{fine}} {{currency}}. Regularize para evitar bloqueio."
+}

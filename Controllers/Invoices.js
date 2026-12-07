@@ -355,7 +355,7 @@ const RegisterInvoice = async (req, res) => {
     }
 
     console.log(`✅ Dados obrigatórios validados`);
-    console.log(`👤 Cliente: ${client_name}`);
+    console.log("[CreateInvoice] operation=client.validation status=ok");
 
     // ─── VALIDAR CAMPOS COMPLEMENTARES POR MÉTODO ──────────────────────────
     console.log("\n[2] Validando campos complementares do pagamento...");
@@ -401,7 +401,7 @@ const RegisterInvoice = async (req, res) => {
       });
     }
 
-    console.log(`✅ Método: ${selectedPaymentMethod.name} (ID Vendus: ${selectedPaymentMethod.vendus_id})`);
+    console.log("[CreateInvoice] operation=payment_method.resolved status=ok");
 
     const needsBordereau = requiresBordereau(selectedPaymentMethod.name);
     if (needsBordereau && !payment_reference) {
@@ -1085,7 +1085,7 @@ const GetInvoiceByVendusNumber = async (req, res) => {
     try {
         await InitializeInvoiceTables();
     } catch (err) {
-        console.error(err);
+        console.error("[Invoice] operation=table.initialize status=failed");
     }
 })();
 

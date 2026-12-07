@@ -61,7 +61,7 @@ const RegisterStudentEnrollment = async (req, res) => {
     // 0. LOG DO PAYLOAD
     // ─────────────────────────────────────────────────────────
     console.log(`\n${C.cyan}${C.bold}📥 RECEBIDO PAYLOAD DE MATRÍCULA INDIVIDUAL${C.reset}`);
-    console.log(`${C.dim}${JSON.stringify(req.body, null, 2)}${C.reset}\n`);
+    // Intentionally do not log request bodies: enrollment payloads contain PII.
 
     // ─────────────────────────────────────────────────────────
     // 1. EXTRAIR E VALIDAR PAYLOAD

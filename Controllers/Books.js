@@ -6,6 +6,7 @@ const CacheKeys = require("../Functions/CacheKeys");
 const multer = require("multer");
 const path = require("path");
 const cloudinary = require("cloudinary").v2;
+const { validateBookInput } = require("../services/library/validation");
 
 require("dotenv").config();
 
@@ -84,8 +85,7 @@ const GetBooks = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error("[GetBooks]", error.message);
-    res.status(500).json({ success: false, message: "Falha ao buscar livros!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_BOOKS_FETCH_FAILED", message: "Falha ao buscar livros!" });
   }
 };
 
@@ -107,16 +107,26 @@ const GetSingleBook = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error("[GetSingleBook]", error.message);
-    res.status(500).json({ success: false, message: "Falha ao buscar livro!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_BOOK_FETCH_FAILED", message: "Falha ao buscar livro!" });
   }
 };
 
 // ─── POST registar livro (com Cloudinary) ─────────────────────────────────────
 const RegisterBook = async (req, res) => {
+  let uploadedPublicId = null;
   try {
     const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const validation = validateBookInput(req.body);
+    if (!validation.valid) {
+      return res.status(422).json({
+        success: false,
+        code: "LIBRARY_BOOK_INVALID",
+        message: "Os dados do livro são inválidos.",
+        fields: validation.errors,
+      });
+    }
     const {
+      book_category,
       book_title,
       book_type,
       book_publisher,
@@ -142,20 +152,18 @@ const RegisterBook = async (req, res) => {
     // Upload de capa para Cloudinary se arquivo foi enviado
     if (req.file) {
       try {
-        console.log(`☁️  Uploadando capa para Cloudinary: "${book_title}"...`);
         const cloudinaryResult = await uploadBookCoverToCloudinary(
           req.file,
           instituteCode,
           book_title
         );
         pictureUrl = cloudinaryResult.url;
-        console.log(`☁️  ✅ Capa enviada com sucesso: ${cloudinaryResult.public_id}`);
+        uploadedPublicId = cloudinaryResult.public_id;
       } catch (uploadErr) {
-        console.error(`☁️  ❌ Erro ao upload para Cloudinary:`, uploadErr.message);
         return res.status(500).json({
           success: false,
-          message: "Erro ao fazer upload da capa para Cloudinary.",
-          error: uploadErr.message,
+          code: "LIBRARY_COVER_UPLOAD_FAILED",
+          message: "Não foi possível guardar a capa do livro.",
         });
       }
     }
@@ -176,9 +184,9 @@ const RegisterBook = async (req, res) => {
       ed_library_book_place_of_publication, ed_library_book_classification, ed_library_book_copy, 
       ed_library_book_subtitle, ed_library_book_author, ed_library_book_subject,
       ed_library_book_price, ed_library_book_year, ed_library_book_acquisition_date, ed_library_book_acquisition_type, 
-      ed_library_book_provider, ed_library_book_pages, ed_library_book_rack, ed_library_book_order, ed_library_book_notes, 
+      ed_library_book_provider, ed_library_book_pages, ed_library_book_category, ed_library_book_rack, ed_library_book_order, ed_library_book_notes, 
       ed_library_book_picture, ed_library_book_institute_code
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
     const PARAMS = [
       book_title,
@@ -197,6 +205,7 @@ const RegisterBook = async (req, res) => {
       book_acquisition_type,
       book_provider,
       book_pages,
+      book_category,
       book_rack,
       bookOrder,
       book_description,
@@ -217,7 +226,6 @@ const RegisterBook = async (req, res) => {
       description: `Registou o livro "${book_title}" (capa em Cloudinary)`,
     }).catch(() => null);
 
-    console.log(`✅ RegisterBook: livro "${book_title}" registado com capa no Cloudinary`);
     await CacheKeys.safeInvalidate(() => [CacheKeys.book.list(instituteCode), CacheKeys.exemplar.list(instituteCode), CacheKeys.borrowedBook.list(instituteCode)]);
 
     res.status(200).json({
@@ -227,11 +235,13 @@ const RegisterBook = async (req, res) => {
       pictureUrl,
     });
   } catch (error) {
-    console.error("[RegisterBook]", error.message);
+    if (uploadedPublicId) {
+      await cloudinary.uploader.destroy(uploadedPublicId).catch(() => null);
+    }
     res.status(500).json({
       success: false,
-      message: "Falha ao registar livro!",
-      error: error.message,
+      code: "LIBRARY_BOOK_CREATE_FAILED",
+      message: "Não foi possível registar o livro.",
     });
   }
 };
@@ -254,9 +264,6 @@ const BookDelete = async (req, res) => {
     // Se houver capa no Cloudinary, pode-se deletar a imagem também (opcional)
     // Por agora, apenas soft-delete o registo
     if (getResult && getResult[0]?.ed_library_book_picture) {
-      console.log(
-        `📸 Nota: Capa em Cloudinary ${getResult[0].ed_library_book_picture} — podes deletá-la manualmente se necessário`
-      );
     }
 
     const query = `UPDATE eduall_library_books SET ed_library_book_deleted = 1
@@ -276,7 +283,6 @@ const BookDelete = async (req, res) => {
       description: `Deletou o livro com ID "${ID}"`,
     }).catch(() => null);
 
-    console.log(`✅ BookDelete: registo ${ID} eliminado (capa permanece no Cloudinary para backup)`);
     await CacheKeys.safeInvalidate(() => [CacheKeys.book.list(instituteCode), CacheKeys.exemplar.list(instituteCode), CacheKeys.borrowedBook.list(instituteCode)]);
 
     res.status(200).json({
@@ -285,11 +291,9 @@ const BookDelete = async (req, res) => {
       data: rows,
     });
   } catch (error) {
-    console.error("[BookDelete]", error.message);
     res.status(500).json({
       success: false,
       message: "Falha ao remover livro!",
-      error: error.message,
     });
   }
 };
@@ -301,6 +305,7 @@ const BookUpdate = async (req, res) => {
     const instituteCode = req.session.user.eduall_user_session_curentinstitute;
     const {
       book_title,
+      book_category,
       book_type,
       book_publisher,
       book_colection,
@@ -325,20 +330,17 @@ const BookUpdate = async (req, res) => {
     // Se nova capa foi enviada, upload para Cloudinary
     if (req.file) {
       try {
-        console.log(`☁️  Atualizando capa no Cloudinary: "${book_title}"...`);
         const cloudinaryResult = await uploadBookCoverToCloudinary(
           req.file,
           instituteCode,
           book_title
         );
         pictureUrl = cloudinaryResult.url;
-        console.log(`☁️  ✅ Nova capa enviada: ${cloudinaryResult.public_id}`);
       } catch (uploadErr) {
-        console.error(`☁️  ❌ Erro ao upload para Cloudinary:`, uploadErr.message);
         return res.status(500).json({
           success: false,
           message: "Erro ao fazer upload da capa para Cloudinary.",
-          error: uploadErr.message,
+          code: "LIBRARY_COVER_UPLOAD_FAILED",
         });
       }
     }
@@ -365,6 +367,7 @@ const BookUpdate = async (req, res) => {
         ed_library_book_acquisition_type = ?, 
         ed_library_book_provider = ?, 
         ed_library_book_pages = ?, 
+        ed_library_book_category = ?, 
         ed_library_book_rack = ?, 
         ed_library_book_notes = ?, 
         ed_library_book_picture = ? 
@@ -388,6 +391,7 @@ const BookUpdate = async (req, res) => {
         book_acquisition_type,
         book_provider,
         book_pages,
+        book_category,
         book_rack,
         book_description,
         pictureUrl, // Nova capa
@@ -413,6 +417,7 @@ const BookUpdate = async (req, res) => {
         ed_library_book_acquisition_type = ?, 
         ed_library_book_provider = ?, 
         ed_library_book_pages = ?, 
+        ed_library_book_category = ?, 
         ed_library_book_rack = ?, 
         ed_library_book_notes = ? 
         WHERE ed_library_book_deleted = 0 AND ed_library_book_id = ? 
@@ -435,6 +440,7 @@ const BookUpdate = async (req, res) => {
         book_acquisition_type,
         book_provider,
         book_pages,
+        book_category,
         book_rack,
         book_description,
         ID,
@@ -455,9 +461,6 @@ const BookUpdate = async (req, res) => {
       description: `Atualizou o livro "${book_title}" (ID: ${ID})${pictureUrl ? " — nova capa enviada" : ""}`,
     }).catch(() => null);
 
-    console.log(
-      `✅ BookUpdate: registo ${ID} atualizado${pictureUrl ? " com nova capa no Cloudinary" : ""}`
-    );
     await CacheKeys.safeInvalidate(() => [CacheKeys.book.list(instituteCode), CacheKeys.exemplar.list(instituteCode), CacheKeys.borrowedBook.list(instituteCode)]);
 
     res.status(200).json({
@@ -467,11 +470,9 @@ const BookUpdate = async (req, res) => {
       ...(pictureUrl && { pictureUrl }),
     });
   } catch (error) {
-    console.error("[BookUpdate]", error.message);
     res.status(500).json({
       success: false,
       message: "Falha ao atualizar livro!",
-      error: error.message,
     });
   }
 };
@@ -509,13 +510,11 @@ const MoveBook = async (req, res) => {
       description: `Moveu o livro ID ${ID} para a prateleira ${targetRackId ?? 'nenhuma'}`,
     }).catch(() => null);
 
-    console.log(`✅ MoveBook: livro ${ID} movido para prateleira ${targetRackId ?? 'nenhuma'}`);
     await CacheKeys.safeInvalidate(() => [CacheKeys.book.list(instituteCode), CacheKeys.exemplar.list(instituteCode), CacheKeys.borrowedBook.list(instituteCode)]);
 
     res.status(200).json({ success: true, message: "Livro movido com sucesso!", data: rows });
   } catch (error) {
-    console.error("[MoveBook]", error.message);
-    res.status(500).json({ success: false, message: "Falha ao mover o livro!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_BOOK_MOVE_FAILED", message: "Falha ao mover o livro!" });
   }
 };
 
@@ -544,13 +543,11 @@ const ReorderBooks = async (req, res) => {
       description: `Reordenou ${order.length} livro(s)`,
     }).catch(() => null);
 
-    console.log(`✅ ReorderBooks: ${order.length} livro(s) reordenados`);
     await CacheKeys.safeInvalidate(() => [CacheKeys.book.list(instituteCode), CacheKeys.exemplar.list(instituteCode), CacheKeys.borrowedBook.list(instituteCode)]);
 
     res.status(200).json({ success: true, message: "Livros reordenados com sucesso!" });
   } catch (error) {
-    console.error("[ReorderBooks]", error.message);
-    res.status(500).json({ success: false, message: "Falha ao reordenar os livros!", error: error.message });
+    res.status(500).json({ success: false, code: "LIBRARY_BOOK_REORDER_FAILED", message: "Falha ao reordenar os livros!" });
   }
 };
 

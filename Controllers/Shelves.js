@@ -26,7 +26,7 @@ const GetBookcases = async (req, res) => {
         await _cacheSet(_ck, result, 600);
         res.status(200).json(result);
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao obter as estantes!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao obter as estantes!", success: false, code: "LIBRARY_BOOKCASE_LIST_FAILED" });
     }
 };
 
@@ -44,7 +44,7 @@ const GetSingleBookcase = async (req, res) => {
         await _cacheSet(_ck, result, 600);
         res.status(200).json(result);
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao obter a estante!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao obter a estante!", success: false, code: "LIBRARY_BOOKCASE_FETCH_FAILED" });
     }
 };
 
@@ -81,7 +81,7 @@ const RegisterBookcase = async (req, res) => {
         await _cacheClear(`bookcases:${req.session.user.eduall_user_session_curentinstitute}:*`);
         res.status(201).json(result);
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao registar a estante!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao registar a estante!", success: false, code: "LIBRARY_BOOKCASE_CREATE_FAILED" });
     }
 };
 
@@ -108,7 +108,7 @@ const BookcaseUpdate = async (req, res) => {
         await _cacheClear(`bookcases:${req.session.user.eduall_user_session_curentinstitute}:*`);
         res.status(200).json(result);
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao atualizar a estante!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao atualizar a estante!", success: false, code: "LIBRARY_BOOKCASE_UPDATE_FAILED" });
     }
 };
 
@@ -139,7 +139,7 @@ const BookcaseDelete = async (req, res) => {
         await _cacheClear(`bookcases:${req.session.user.eduall_user_session_curentinstitute}:*`);
         res.status(200).json(result);
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao eliminar a estante!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao eliminar a estante!", success: false, code: "LIBRARY_BOOKCASE_DELETE_FAILED" });
     }
 };
 
@@ -171,7 +171,7 @@ const ReorderBookcases = async (req, res) => {
         await _cacheClear(`bookcases:${req.session.user.eduall_user_session_curentinstitute}:*`);
         res.status(200).json({ success: true, msg: "Estantes reordenadas com sucesso!" });
     } catch (error) {
-        res.status(500).json({ msg: "Falha ao reordenar as estantes!", success: false, error: error.message });
+        res.status(500).json({ msg: "Falha ao reordenar as estantes!", success: false, code: "LIBRARY_BOOKCASE_REORDER_FAILED" });
     }
 };
 

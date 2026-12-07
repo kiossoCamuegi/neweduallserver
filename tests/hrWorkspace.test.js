@@ -144,15 +144,28 @@ test("chamadas RH usam sinalização Socket.IO autorizada e WebRTC", () => {
 
 test("frontend RH restaura módulos antigos e mantém workspace como fallback", () => {
   const routes = read("../frontend/src/Layout/CustomRoutes.jsx");
+  const manifest = read("../frontend/src/modules/hr/routes.js");
   const workspace = read("../frontend/src/RH_app/Workspace/HrWorkspace.jsx");
-  assert.match(routes, /RH_app\/Workspace\/HrWorkspace/);
-  assert.match(routes, /RH_app\/Pages\/Employees\/EmployeesRh/);
-  assert.match(routes, /RH_app\/Pages\/Dashboard\/HR_dashboard/);
-  assert.match(routes, /<Route path="\/hr\/home" render=\{\(\) => <HrDashboard/);
+  assert.match(routes, /hrRoutes\.map/);
+  assert.match(manifest, /RH_app\/Workspace\/HrWorkspace/);
+  assert.match(manifest, /RH_app\/Pages\/Employees\/EmployeesRh/);
+  assert.match(manifest, /RH_app\/Pages\/Dashboard\/HR_dashboard/);
   assert.match(routes, /FeedNews\/Index/);
-  assert.match(routes, /<Route path="\/hr\/feed" render=\{\(\) => <FeedNewsCommunity/);
+  assert.match(manifest, /route\("\/hr\/feed"/);
   assert.doesNotMatch(workspace, /MockAdapter|Mockdata|mock data/i);
   assert.match(workspace, /CommunityPage/);
   assert.match(workspace, /ChatPage/);
   assert.match(workspace, /VacationsPage/);
+});
+
+test("dados sensíveis RH respeitam tenant e âmbito próprio", () => {
+  const service = read("hr/service.js");
+  assert.match(service, /async function requireTenantEmployee/);
+  assert.match(service, /HR_CLOCK_ALREADY_OPEN/);
+  assert.match(service, /ed_hr_vacation_employee_id/);
+  assert.match(service, /ed_hr_time_entry_employee_id/);
+  assert.match(service, /ed_hr_expense_employee_id/);
+  assert.match(service, /async function listCandidates[\s\S]*requireManager\(ctx\)/);
+  assert.match(service, /ed_hr_payroll_item_employee_id = \?/);
+  assert.match(service, /HR_CALENDAR_FORBIDDEN/);
 });

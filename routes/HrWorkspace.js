@@ -804,6 +804,31 @@ router.patch("/projects/:id", handle(async (req) => ({
   data: await hr.updateProject(req.hr, req, req.params.id, req.body),
 })));
 
+router.get("/contracts", handle(async (req) => ({ data: await hr.listContracts(req.hr) })));
+router.post("/contracts", handle(async (req) => ({
+  data: await hr.saveContract(req.hr, req, null, req.body),
+})));
+router.patch("/contracts/:id", handle(async (req) => ({
+  data: await hr.saveContract(req.hr, req, req.params.id, req.body),
+})));
+
+router.get("/performance/cycles", handle(async (req) => ({
+  data: await hr.listPerformanceCycles(req.hr),
+})));
+router.post("/performance/cycles", handle(async (req) => ({
+  data: await hr.savePerformanceCycle(req.hr, req, null, req.body),
+})));
+router.patch("/performance/cycles/:id", handle(async (req) => ({
+  data: await hr.savePerformanceCycle(req.hr, req, req.params.id, req.body),
+})));
+router.post("/recruitment/interviews", handle(async (req) => ({
+  data: await hr.saveInterview(req.hr, req, null, req.body),
+})));
+router.patch("/recruitment/interviews/:id", handle(async (req) => ({
+  data: await hr.saveInterview(req.hr, req, req.params.id, req.body),
+})));
+router.get("/reports/summary", handle(async (req) => ({ data: await hr.reports(req.hr) })));
+
 router.get("/goals", handle(async (req) => ({ data: await hr.listGoals(req.hr, req.query) })));
 router.post("/goals", handle(async (req) => ({
   data: await hr.createGoal(req.hr, req, req.body),

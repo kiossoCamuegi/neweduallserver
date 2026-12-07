@@ -13,6 +13,7 @@ const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require('./Auditory');
 const { SendSms } = require('./SendSms');
 const SendEmailMessage = require('./SendEmailMessage');
+const { documentT, recipientLocale } = require('../i18n/documents');
 
 const router = express.Router();
 router.use(express.json({ limit: '8mb' }));
@@ -108,10 +109,12 @@ function printInstituteHeader(institute) {
     </div>`;
 }
 
-function wrapHtmlForPrint({ title = 'Relatório', bodyHtml = '', institute = null }) {
+function wrapHtmlForPrint({ title, bodyHtml = '', institute = null, locale = 'pt-PT' }) {
+  const t = (key, params) => documentT(locale, `documents.${key}`, params);
+  title = title || t('report');
   return `
     <!doctype html>
-    <html lang="pt">
+    <html lang="${locale}">
       <head>
         <meta charset="utf-8" />
         <title>${title}</title>
@@ -127,7 +130,7 @@ function wrapHtmlForPrint({ title = 'Relatório', bodyHtml = '', institute = nul
           <h3 class="text-main">${title}</h3>
         </div>
         <div>${bodyHtml}</div>
-        <div class="footer">${escapeHtml(institute?.name || 'Eduall')} — ${new Date().toLocaleString('pt-PT')}</div>
+        <div class="footer">${escapeHtml(institute?.name || 'Eduall')} — ${t('generatedOn')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}</div>
       </body>
     </html>
   `;
@@ -439,6 +442,7 @@ router.post('/report/pdf', async (req, res) => {
   try {
     const { html, title, fileName, plan, footerText } = req.body || {};
     const institute = await getInstituteInfo(instituteCode, res, req);
+    const locale = recipientLocale({ recipient: req.session?.user, locale: req.body?.locale });
 
     let contentHtml = html;
     if (!contentHtml) {
@@ -446,9 +450,10 @@ router.post('/report/pdf', async (req, res) => {
       if (footerText) contentHtml += `<div class="mt-2 grey-text">${escapeHtml(footerText)}</div>`;
     }
     const printHtml = wrapHtmlForPrint({
-      title: title || 'Relatório',
+      title: title || documentT(locale, 'documents.report'),
       bodyHtml: contentHtml,
       institute,
+      locale,
     });
 
     const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
@@ -472,6 +477,7 @@ router.post('/report/excel', async (req, res) => {
   const instituteCode = req.session.user.eduall_user_session_curentinstitute;
   try {
     const { html, title, fileName, plan } = req.body || {};
+    const locale = recipientLocale({ recipient: req.session?.user, locale: req.body?.locale });
     let tables = [];
     if (html) tables = extractTablesFromHTML(html);
     if (!tables.length && plan) tables = tablesFromPlan(plan);
@@ -480,17 +486,17 @@ router.post('/report/excel', async (req, res) => {
     const institute = await getInstituteInfo(instituteCode, res, req);
     const wb = XLSX.utils.book_new();
     wb.Props = {
-      Title: title || 'Relatório institucional',
-      Subject: 'Relatório institucional',
+      Title: title || documentT(locale, 'documents.institutionalReport'),
+      Subject: documentT(locale, 'documents.institutionalReport'),
       Author: institute.name,
       Company: institute.name,
     };
     const identificationSheet = XLSX.utils.aoa_to_sheet([
       [institute.name],
-      [institute.docheader || 'Relatório institucional'],
+      [institute.docheader || documentT(locale, 'documents.institutionalReport')],
       [institute.address || ''],
       [institute.email || '', institute.phone || ''],
-      [`Gerado em ${new Date().toLocaleString('pt-PT')}`],
+      [`${documentT(locale, 'documents.generatedOn')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`],
       [],
     ]);
     XLSX.utils.book_append_sheet(wb, identificationSheet, 'Instituição');

@@ -1,4 +1,9 @@
 const mysql = require('mysql2/promise');
+const requiredDbEnv = ["DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"];
+const missingDbEnv = requiredDbEnv.filter((name) => !process.env[name]);
+if (missingDbEnv.length) {
+  throw new Error(`Missing required database configuration: ${missingDbEnv.join(", ")}`);
+}
 
 async function replaceTenantInDB(oldTenant, newTenant, dbConfig) {
   const connection = await mysql.createConnection(dbConfig);
@@ -34,11 +39,11 @@ async function replaceTenantInDB(oldTenant, newTenant, dbConfig) {
 
 // Uso exemplo:
 const dbConfig = {
-  host: "cpanel154.dnscpanel.com", 
-  user: "eduallsi_andre",
-  password: "q!s&$AXo@{dc",
-  database: "eduallsi_andre",
-  port: 3306,
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  port: Number(process.env.DB_PORT || 3306),
 };
  
 

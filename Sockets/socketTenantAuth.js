@@ -7,8 +7,7 @@ function socketTenantAuth(io) {
   io.use(async (socket, next) => {
     const token = String(socket.handshake.auth?.accessToken || "").trim();
     if (!token) {
-      socket.data.auth = null;
-      return next();
+      return next(new Error("SOCKET_TOKEN_REQUIRED"));
     }
 
     try {

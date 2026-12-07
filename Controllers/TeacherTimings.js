@@ -1,5 +1,6 @@
  const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const { errorPayload } = require("../i18n/messages");
 
 
 const GetAllTeacherTiming = async (req, res) => {
@@ -109,7 +110,7 @@ const GetTeacherTimingsData = async (req, res) => {
         res.status(200).json(result);
     } catch (err) {
         console.log(err);
-        res.status(500).json({ success: false, message: "Erro ao obter dados", error: err.message });
+        return sendError(res, 500, "ERRO_SERVIDOR", "Erro ao obter dados", err?.message ? { debug: err.message } : null);
     }
 };
 
@@ -184,7 +185,12 @@ const TeacherTimingDelete = async (req, res) => {
 const isFilled = (v) => String(v ?? "").trim() !== "";
 
 const sendError = (res, httpStatus, code, msg, details = null) => {
-    const payload = { success: false, code, msg };
+    const translated = errorPayload(res.req, code, {
+      status: httpStatus,
+      fallback: msg,
+      compat: { success: false, msg },
+    });
+    const payload = { ...translated, msg: translated.message };
     if (details) payload.details = details;
     return res.status(httpStatus).json(payload);
 };
@@ -431,15 +437,15 @@ const UpdateTeacherTiming = async (req, res) => {
 const RegisterTeacherAssignmentsBulk = async (req, res) => {
     try {
         console.log("\n");
-        console.log("╔══════════════════════════════════════════════════════════════╗");
-        console.log("║         RegisterTeacherAssignmentsBulk — INÍCIO             ║");
-        console.log("╚══════════════════════════════════════════════════════════════╝");
+        console.log("");
+        console.log("         RegisterTeacherAssignmentsBulk  INÍCIO             ");
+        console.log("");
 
         const institute = req.session.user.eduall_user_session_curentinstitute;
         const subjects  = Array.isArray(req.body.subjects) ? req.body.subjects : [];
         const timings   = Array.isArray(req.body.timings)  ? req.body.timings  : [];
 
-        console.log("📥  PAYLOAD RECEBIDO");
+        console.log("  PAYLOAD RECEBIDO");
         console.log("    institute       :", institute);
         console.log("    subjects.length :", subjects.length);
         console.log("    timings.length  :", timings.length);
@@ -447,11 +453,9 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
         console.log("    timings         :", JSON.stringify(timings, null, 4));
 
         if (!subjects.length && !timings.length) {
-            console.log("⚠️  ABORTADO — payload vazio (sem subjects nem timings)");
-            return res.status(400).json({
-                success: false,
-                msg: "<strong>Nenhuma informação foi enviada.</strong> Por favor preencha pelo menos uma atribuição antes de guardar.",
-            });
+            console.log("️  ABORTADO  payload vazio (sem subjects nem timings)");
+            return sendError(res, 400, "VALIDATION_REQUIRED_FIELD",
+                "<strong>Nenhuma informação foi enviada.</strong> Por favor preencha pelo menos uma atribuição antes de guardar.");
         }
 
         const getEmployeeName = async (employeeCode) => {
@@ -468,10 +472,10 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                     { db: "eduall_employees", type: "select", data: req }
                 );
                 const name = rows.length ? rows[0].ed_employee_name : "outro docente";
-                console.log(`    🔍  getEmployeeName(${employeeCode}) →`, name);
+                console.log(`      getEmployeeName(${employeeCode}) `, name);
                 return name;
             } catch {
-                console.log(`    🔍  getEmployeeName(${employeeCode}) → ERRO, a usar fallback "outro docente"`);
+                console.log(`      getEmployeeName(${employeeCode})  ERRO, a usar fallback "outro docente"`);
                 return "outro docente";
             }
         };
@@ -479,12 +483,12 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
         let insertedSubjects = 0, insertedTimings = 0;
         const failedSubjects = [], failedTimings = [];
 
-        /* ══════════════════════════════════════════════════════════
-           PASSO 1 — Registar disciplinas
-        ══════════════════════════════════════════════════════════ */
-        console.log("\n────────────────────────────────────────────────────────────────");
-        console.log(`📚  PASSO 1 — DISCIPLINAS (${subjects.length} item(s))`);
-        console.log("────────────────────────────────────────────────────────────────");
+        /* 
+           PASSO 1  Registar disciplinas
+         */
+        console.log("\n");
+        console.log(`  PASSO 1  DISCIPLINAS (${subjects.length} item(s))`);
+        console.log("");
 
         for (const [idx, it] of subjects.entries()) {
             const teacher   = it.teacher_subject_teacher_code;
@@ -497,7 +501,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             console.log("    subjectId :", subjectId || "(vazio)");
 
             if (!teacher || !classId || !subjectId) {
-                console.log("      FALHOU — campos em falta");
+                console.log("      FALHOU  campos em falta");
                 failedSubjects.push({
                     item: it,
                     error: "<strong>Informação incompleta.</strong> Uma das atribuições de disciplina ficou por preencher. Por favor verifique se selecionou a turma, a disciplina e o professor corretamente.",
@@ -505,7 +509,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("    🔎  a verificar duplicado (mesmo professor)...");
+            console.log("      a verificar duplicado (mesmo professor)...");
             const own = await ExecuteQuery(
                 res,
                 `SELECT ed_tch_subject_id FROM eduall_teacher_subjects
@@ -521,7 +525,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             );
 
             if (own.length) {
-                console.log("      FALHOU — disciplina já atribuída a este professor (id:", own[0].ed_tch_subject_id, ")");
+                console.log("      FALHOU  disciplina já atribuída a este professor (id:", own[0].ed_tch_subject_id, ")");
                 failedSubjects.push({
                     item: it,
                     error: "<strong>Esta disciplina já se encontra atribuída a este professor.</strong> Não é possível atribuir a mesma disciplina duas vezes na mesma turma ao mesmo docente.",
@@ -529,7 +533,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("    🔎  a verificar conflito com outro docente...");
+            console.log("      a verificar conflito com outro docente...");
             const otherRow = await ExecuteQuery(
                 res,
                 `SELECT ed_tch_subject_teacher_code FROM eduall_teacher_subjects
@@ -546,9 +550,9 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
 
             if (otherRow.length) {
                 const ownerCode = otherRow[0].ed_tch_subject_teacher_code;
-                console.log("    🔎  conflito encontrado — a buscar nome do docente (código:", ownerCode, ")");
+                console.log("      conflito encontrado  a buscar nome do docente (código:", ownerCode, ")");
                 const ownerName = await getEmployeeName(ownerCode);
-                console.log(`      FALHOU — disciplina já pertence a "${ownerName}"`);
+                console.log(`      FALHOU  disciplina já pertence a "${ownerName}"`);
                 failedSubjects.push({
                     item: it,
                     error: `<strong>Esta disciplina já foi entregue ao docente <u>${ownerName}</u> nesta turma.</strong> Cada disciplina só pode pertencer a um professor por turma. Se pretende fazer uma substituição, utilize a opção de transferência de dados.`,
@@ -556,7 +560,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("      sem conflitos — a inserir...");
+            console.log("      sem conflitos  a inserir...");
             await ExecuteQuery(
                 res,
                 `INSERT INTO eduall_teacher_subjects(
@@ -573,12 +577,12 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             console.log(`      INSERIDO (total inseridos até agora: ${insertedSubjects})`);
         }
 
-        /* ══════════════════════════════════════════════════════════
-           PASSO 2 — Registar horários
-        ══════════════════════════════════════════════════════════ */
-        console.log("\n────────────────────────────────────────────────────────────────");
-        console.log(`🕐  PASSO 2 — HORÁRIOS (${timings.length} item(s))`);
-        console.log("────────────────────────────────────────────────────────────────");
+        /* 
+           PASSO 2  Registar horários
+         */
+        console.log("\n");
+        console.log(`  PASSO 2  HORÁRIOS (${timings.length} item(s))`);
+        console.log("");
 
         for (const [idx, it] of timings.entries()) {
             const teacher    = it.teacher_timing_teacher_code;
@@ -595,7 +599,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             console.log("    weekday    :", weekday !== undefined ? weekday : "(undefined)");
 
             if (!teacher || !classId || !subjectId || !timingCode || weekday === undefined) {
-                console.log("      FALHOU — campos em falta no horário");
+                console.log("      FALHOU  campos em falta no horário");
                 failedTimings.push({
                     item: it,
                     error: "<strong>Horário incompleto.</strong> Algum dos campos do horário não foi preenchido. Certifique-se de que escolheu o dia da semana e a hora de início e fim.",
@@ -603,7 +607,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("    🔎  a verificar se professor tem a disciplina nesta turma...");
+            console.log("      a verificar se professor tem a disciplina nesta turma...");
             const hasSub = await ExecuteQuery(
                 res,
                 `SELECT ed_tch_subject_id FROM eduall_teacher_subjects
@@ -619,7 +623,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             );
 
             if (!hasSub.length) {
-                console.log("      FALHOU — professor não tem a disciplina atribuída nesta turma");
+                console.log("      FALHOU  professor não tem a disciplina atribuída nesta turma");
                 failedTimings.push({
                     item: it,
                     error: "<strong>Não é possível adicionar este horário.</strong> Para registar um horário, o professor tem de ter primeiro a disciplina atribuída nessa turma. Adicione a disciplina e tente novamente.",
@@ -627,7 +631,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("    🔎  a verificar duplicado de horário (mesmo professor)...");
+            console.log("      a verificar duplicado de horário (mesmo professor)...");
             const dup = await ExecuteQuery(
                 res,
                 `SELECT ed_tch_timing_id FROM eduall_teacher_timings
@@ -645,7 +649,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             );
 
             if (dup.length) {
-                console.log("      FALHOU — horário duplicado para este professor (id:", dup[0].ed_tch_timing_id, ")");
+                console.log("      FALHOU  horário duplicado para este professor (id:", dup[0].ed_tch_timing_id, ")");
                 failedTimings.push({
                     item: it,
                     error: "<strong>Este horário já existe para este professor.</strong> O docente já tem este dia e hora registados para esta disciplina e turma. Não é necessário adicionar novamente.",
@@ -653,7 +657,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("    🔎  a verificar conflito com outro docente no mesmo horário...");
+            console.log("      a verificar conflito com outro docente no mesmo horário...");
             const conflictRow = await ExecuteQuery(
                 res,
                 `SELECT ed_tch_timing_teacher_code FROM eduall_teacher_timings
@@ -672,9 +676,9 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
 
             if (conflictRow.length) {
                 const ownerCode = conflictRow[0].ed_tch_timing_teacher_code;
-                console.log("    🔎  conflito encontrado — a buscar nome do docente (código:", ownerCode, ")");
+                console.log("      conflito encontrado  a buscar nome do docente (código:", ownerCode, ")");
                 const ownerName = await getEmployeeName(ownerCode);
-                console.log(`      FALHOU — horário já ocupado por "${ownerName}"`);
+                console.log(`      FALHOU  horário já ocupado por "${ownerName}"`);
                 failedTimings.push({
                     item: it,
                     error: `<strong>Este horário já está ocupado pelo docente <u>${ownerName}</u>.</strong> Neste dia e hora, esta disciplina já tem esse docente registado nesta turma. Escolha um horário diferente ou verifique com a coordenação.`,
@@ -682,7 +686,7 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
                 continue;
             }
 
-            console.log("      sem conflitos — a inserir horário...");
+            console.log("      sem conflitos  a inserir horário...");
             await ExecuteQuery(
                 res,
                 `INSERT INTO eduall_teacher_timings(
@@ -701,11 +705,11 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             console.log(`      INSERIDO (total inseridos até agora: ${insertedTimings})`);
         }
 
-        /* ══════════════════════════════════════════════════════════
+        /* 
            Auditoria
-        ══════════════════════════════════════════════════════════ */
+         */
         if (insertedSubjects > 0 || insertedTimings > 0) {
-            console.log("\n📝  AUDITORIA — a registar ação...");
+            console.log("\n  AUDITORIA  a registar ação...");
             await RegisterAuditAction({
                 session: req.session,
                 action: 1,
@@ -714,40 +718,40 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
             });
             console.log("      auditoria registada");
         } else {
-            console.log("\n📝  AUDITORIA — ignorada (nenhuma inserção foi feita)");
+            console.log("\n  AUDITORIA  ignorada (nenhuma inserção foi feita)");
         }
 
-        console.log("\n╔══════════════════════════════════════════════════════════════╗");
-        console.log("║           RegisterTeacherAssignmentsBulk — RESULTADO        ║");
-        console.log("╠══════════════════════════════════════════════════════════════╣");
-        console.log(`║  disciplinas inseridas : ${String(insertedSubjects).padEnd(36)}║`);
-        console.log(`║  disciplinas falhadas  : ${String(failedSubjects.length).padEnd(36)}║`);
-        console.log(`║  horários inseridos    : ${String(insertedTimings).padEnd(36)}║`);
-        console.log(`║  horários falhados     : ${String(failedTimings.length).padEnd(36)}║`);
-        console.log("╠══════════════════════════════════════════════════════════════╣");
+        console.log("\n");
+        console.log("           RegisterTeacherAssignmentsBulk  RESULTADO        ");
+        console.log("");
+        console.log(`  disciplinas inseridas : ${String(insertedSubjects).padEnd(36)}`);
+        console.log(`  disciplinas falhadas  : ${String(failedSubjects.length).padEnd(36)}`);
+        console.log(`  horários inseridos    : ${String(insertedTimings).padEnd(36)}`);
+        console.log(`  horários falhados     : ${String(failedTimings.length).padEnd(36)}`);
+        console.log("");
 
         if (failedSubjects.length) {
-            console.log("║  ERROS — DISCIPLINAS                                         ║");
+            console.log("  ERROS  DISCIPLINAS                                         ");
             failedSubjects.forEach((f, i) => {
                 const msg = f.error.replace(/<[^>]+>/g, "").substring(0, 55);
-                console.log(`║    #${i + 1} ${msg.padEnd(57)}║`);
-                console.log(`║       payload: ${JSON.stringify(f.item).substring(0, 46).padEnd(46)}║`);
+                console.log(`    #${i + 1} ${msg.padEnd(57)}`);
+                console.log(`       payload: ${JSON.stringify(f.item).substring(0, 46).padEnd(46)}`);
             });
-            console.log("╠══════════════════════════════════════════════════════════════╣");
+            console.log("");
         }
 
         if (failedTimings.length) {
-            console.log("║  ERROS — HORÁRIOS                                            ║");
+            console.log("  ERROS  HORÁRIOS                                            ");
             failedTimings.forEach((f, i) => {
                 const msg = f.error.replace(/<[^>]+>/g, "").substring(0, 55);
-                console.log(`║    #${i + 1} ${msg.padEnd(57)}║`);
-                console.log(`║       payload: ${JSON.stringify(f.item).substring(0, 46).padEnd(46)}║`);
+                console.log(`    #${i + 1} ${msg.padEnd(57)}`);
+                console.log(`       payload: ${JSON.stringify(f.item).substring(0, 46).padEnd(46)}`);
             });
-            console.log("╠══════════════════════════════════════════════════════════════╣");
+            console.log("");
         }
 
-        console.log("║  STATUS: 200 OK                                            ║");
-        console.log("╚══════════════════════════════════════════════════════════════╝\n");
+        console.log("  STATUS: 200 OK                                            ");
+        console.log("\n");
 
         return res.status(200).json({
             success: true,
@@ -759,14 +763,12 @@ const RegisterTeacherAssignmentsBulk = async (req, res) => {
         });
 
     } catch (err) {
-        console.log("\n╔══════════════════════════════════════════════════════════════╗");
-        console.log("║  RegisterTeacherAssignmentsBulk — ERRO INESPERADO          ║");
-        console.log("╚══════════════════════════════════════════════════════════════╝");
+        console.log("\n");
+        console.log("  RegisterTeacherAssignmentsBulk  ERRO INESPERADO          ");
+        console.log("");
         console.error("  erro:", err);
-        return res.status(400).json({
-            success: false,
-            msg: "<strong>Ocorreu um erro inesperado ao tentar guardar.</strong> Por favor tente novamente. Se o problema persistir, contacte o suporte técnico.",
-        });
+        return sendError(res, 400, "ERRO_SERVIDOR",
+            "<strong>Ocorreu um erro inesperado ao tentar guardar.</strong> Por favor tente novamente. Se o problema persistir, contacte o suporte técnico.");
     }
 };
 
@@ -795,7 +797,7 @@ const transferTeacherSubjects = async (req, res, fromTeacher, toTeacher) => {
         { db: "eduall_teacher_timings", type: "update", data: req }
     );
 
-    console.log(` Transferência concluída: professor ${fromTeacher} → ${toTeacher}`);
+    console.log(` Transferência concluída: professor ${fromTeacher}  ${toTeacher}`);
 };
 
 //  FIX: proper route handler instead of bare auto-execution
@@ -804,7 +806,8 @@ const TransferTeacherSubjects = async (req, res) => {
         const { fromTeacher, toTeacher } = req.body;
 
         if (!fromTeacher || !toTeacher) {
-            return res.status(400).json({ success: false, msg: "fromTeacher e toTeacher são obrigatórios." });
+            return sendError(res, 400, "VALIDATION_REQUIRED_FIELD",
+                "fromTeacher e toTeacher são obrigatórios.");
         }
 
         await transferTeacherSubjects(req, res, fromTeacher, toTeacher);
@@ -818,7 +821,8 @@ const TransferTeacherSubjects = async (req, res) => {
 
         return res.status(200).json({ success: true, msg: "Transferência concluída com sucesso." });
     } catch (err) {
-        return res.status(500).json({ success: false, msg: "Erro na transferência.", error: err.message });
+        return sendError(res, 500, "ERRO_SERVIDOR", "Erro na transferência.",
+            err?.message ? { debug: err.message } : null);
     }
 };
 

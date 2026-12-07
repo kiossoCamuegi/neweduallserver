@@ -27,6 +27,9 @@ const { setLastAdminTenant } = require("../auth/adminTenantCookie");
 const { findInstituteByCode, resolveLoginTenant } = require("../auth/loginTenant");
 const { issueTenantHandoff } = require("../auth/sessionHandoff");
 const { auditSecurityEvent } = require("../services/securityAudit");
+const { authenticatedUserId, requireSelf } = require("../auth/ownership");
+const { publicUserDto } = require("../auth/userDto");
+const { isTemporaryCredentialExpired } = require("../auth/temporaryCredentials");
 const {
   ensureUserLanguageColumn,
   resolvePreferredLanguage,
@@ -112,7 +115,9 @@ const SQL = {
 
   USER_UPDATE_PASSWORD: `
     UPDATE eduall_user_accounts
-    SET ed_user_account_password = ?
+    SET ed_user_account_password = ?,
+        ed_user_account_must_change_password = 0,
+        ed_user_account_temporary_password_expires_at = NULL
     WHERE ed_user_account_deleted = 0 AND ed_user_account_id = ?`,
 
   USER_UPDATE_TOKEN: `
@@ -485,6 +490,8 @@ const SQL_USERNAME = `
          u.ed_user_account_name,
          u.ed_user_account_email,
          u.ed_user_account_password,
+         u.ed_user_account_must_change_password,
+         u.ed_user_account_temporary_password_expires_at,
          s.ed_system_account_id,
          s.ed_system_account_name,
          s.ed_system_account_status,
@@ -517,7 +524,9 @@ const SQL_VENDUS = `
          ed_user_account_code,
          ed_user_account_name,
          ed_user_account_email,
-         ed_user_account_password
+         ed_user_account_password,
+         ed_user_account_must_change_password,
+         ed_user_account_temporary_password_expires_at
   FROM   eduall_user_accounts
   WHERE  ed_user_account_deleted = 0
     AND  ed_user_account_email   = ?
@@ -798,6 +807,12 @@ const Login = async (req, res) => {
       if (!user || !user.ed_user_account_password || !passwordMatch) {
         return invalidCredentials();
       }
+      if (isTemporaryCredentialExpired(user)) {
+        return res.status(403).json({
+          msg: "A credencial temporária expirou. Solicite uma nova credencial ao administrador.",
+          errorCode: "TEMPORARY_PASSWORD_EXPIRED"
+        });
+      }
       preferredLanguage = await resolvePreferredLanguage({ req, res, user });
 
       let tenant = null;
@@ -876,6 +891,8 @@ const Login = async (req, res) => {
 
       return res.status(200).json({
         accessToken,
+        mustChangePassword: Number(user.ed_user_account_must_change_password) === 1,
+        temporaryPasswordExpiresAt: user.ed_user_account_temporary_password_expires_at,
         tenantHandoffToken: selectedTenant.slug ? issueTenantHandoff({
           payload,
           refreshToken,
@@ -922,6 +939,12 @@ const Login = async (req, res) => {
     );
     if (!u || !u.ed_user_account_password || !passwordMatch) {
       return invalidCredentials();
+    }
+    if (isTemporaryCredentialExpired(u)) {
+      return res.status(403).json({
+        msg: "A credencial temporária expirou. Solicite uma nova credencial ao administrador.",
+        errorCode: "TEMPORARY_PASSWORD_EXPIRED"
+      });
     }
     preferredLanguage = await resolvePreferredLanguage({ req, res, user: u });
 
@@ -1127,6 +1150,8 @@ const Login = async (req, res) => {
 
     return res.status(200).json({
       accessToken,
+      mustChangePassword: Number(u.ed_user_account_must_change_password) === 1,
+      temporaryPasswordExpiresAt: u.ed_user_account_temporary_password_expires_at,
       tenantHandoffToken: selectedTenant.slug ? issueTenantHandoff({
         payload,
         refreshToken,
@@ -1573,7 +1598,7 @@ const getUsers = async (req, res) => {
       true,
       { db: "eduall_user_accounts", type: "select", data: req }
     );
-    return res.status(200).json({ users: rows });
+    return res.status(200).json({ users: (rows || []).map(publicUserDto) });
   } catch (e) {
     console.error("[getUsers]", e.message);
     return res.status(500).json({ msg: "Erro ao buscar utilizadores!" });
@@ -1592,7 +1617,7 @@ const SearchUsers = async (req, res) => {
       true,
       { db: "eduall_user_accounts", type: "select", data: req }
     );
-    return res.status(200).json({ users: rows });
+    return res.status(200).json({ users: (rows || []).map(publicUserDto) });
   } catch (e) {
     console.error("[SearchUsers]", e.message);
     return res.status(500).json({ msg: "Erro ao pesquisar utilizadores!" });
@@ -1601,11 +1626,12 @@ const SearchUsers = async (req, res) => {
 
 const getSingleUserData = async (req, res) => {
   try {
+    if (!requireSelf(req, res)) return;
     const rows = await ExecuteQuery(res, SQL.USER_BY_ID, [req.params.ID], true, {
       db: "eduall_user_accounts", type: "select", data: req,
     });
     if (!rows?.[0]) return res.sendStatus(404);
-    return res.status(200).json(rows[0]);
+    return res.status(200).json(publicUserDto(rows[0]));
   } catch (e) {
     console.error("[getSingleUserData]", e.message);
     return res.status(500).json({ msg: "Erro ao buscar utilizador!" });
@@ -1614,7 +1640,7 @@ const getSingleUserData = async (req, res) => {
 
 const getCurrentUserInformation = async (req, res) => {
   try {
-    const userId = req.session.user?.eduall_user_session_ID;
+    const userId = authenticatedUserId(req);
     if (!userId) return res.status(401).json({ msg: "Nao autenticado!" });
 
     const rows = await ExecuteQuery(
@@ -1624,7 +1650,8 @@ const getCurrentUserInformation = async (req, res) => {
       true,
       { db: "eduall_user_accounts", type: "select", data: req }
     );
-    return res.status(200).json(rows?.[0] || {});
+    if (!rows?.[0]) return res.sendStatus(404);
+    return res.status(200).json(publicUserDto(rows[0]));
   } catch (e) {
     console.error("[getCurrentUserInformation]", e.message);
     return res.status(500).json({ msg: "Erro ao buscar informacoes!" });
@@ -1909,6 +1936,7 @@ const resolveRedirectTo = (accessRow, appTypes) => {
  */
 const GetUserAccounAccess = async (req, res) => {
   try {
+    if (!requireSelf(req, res)) return;
     const userId = Number(
       req.user?.cr_usercode ||
       req.session?.user?.eduall_user_session_ID

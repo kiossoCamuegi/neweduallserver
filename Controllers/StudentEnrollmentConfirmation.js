@@ -1,6 +1,9 @@
 const CheckInternet = require("../config/CheckInternet");
 const { DB_SQLITE, DATABASE } = require("../config/Database"); 
 const { GetCurrentUserData } = require("./GetCurrentUserData");
+const enrollmentConfirmation = require("../services/educationRequirements");
+
+const confirmationResource = "student-enrollment-confirmations";
  
 
 const DATABASERUN = (res, query, params, type)=>{
@@ -41,7 +44,7 @@ const DATABASERUN = (res, query, params, type)=>{
 const GetStudentEnrollmentConfirmations = async(req, res)=>{
     if(CheckInternet() === true){
         try {
-            const Data = await StudentEnrollmentConfirmationModel.findAll({where:{ed_enroll_confirmation_deleted:0}})
+            const Data = await enrollmentConfirmation.records(req, confirmationResource)
             res.json(Data);
         } catch (error) {
             res.status(400).json(error); 
@@ -66,7 +69,7 @@ const GetSingleStudentEnrollmentConfirmation = async(req, res)=>{
 
     if(CheckInternet() === true){
         try {
-            const Data = await StudentEnrollmentConfirmationModel.findAll({where:{ed_enroll_confirmation_deleted:0, ed_enroll_confirmation_id:ID}});
+            const Data = [await enrollmentConfirmation.one(req, confirmationResource, ID)];
             res.json(Data);
         } catch (error) {
             res.json(error);
@@ -90,7 +93,11 @@ const CheckExistentStudentEnrollmentConfirmation = async(req, res)=>{
     const  {CLASS, STUDENT} = req.params;
     if(CheckInternet() === true){
         try {
-            const Data = await StudentEnrollmentConfirmationModel.findAll({where:{ed_enroll_confirmation_deleted:0, ed_enroll_confirmation_student_code:STUDENT, ed_enroll_confirmation_class:CLASS}});
+            const all = await enrollmentConfirmation.records(req, confirmationResource);
+            const Data = all.filter((item) =>
+              String(item.ed_enroll_confirmation_student_code) === String(STUDENT)
+              && String(item.ed_enroll_confirmation_class) === String(CLASS)
+            );
             res.json(Data);
         } catch (error) {
             res.json(error);
@@ -109,7 +116,7 @@ const RegisterStudentEnrollmentConfirmation = async(req, res)=>{
             ed_enroll_confirmation_class:req.body.enrollment_class, 
        }
        try {
-            await StudentEnrollmentConfirmationModel.create(Data);
+            await enrollmentConfirmation.createRecord(req, confirmationResource, Data);
             res.json('success');
        } catch (error) {
             res.json(error);
@@ -134,12 +141,11 @@ const StudentEnrollmentConfirmationDelete = async(req, res)=>{
     const {ID} = req.params;
       if(CheckInternet() === true){
         try {
-            const CurrentEnrollmentConfirmation = await StudentEnrollmentConfirmationModel.findOne({where:{ed_enroll_confirmation_id:ID}})
+            const CurrentEnrollmentConfirmation = await enrollmentConfirmation.one(req, confirmationResource, ID)
             if(!CurrentEnrollmentConfirmation){
               return res.status(400).json("Confirmação da matrícula não encontrada");
             }     
-            CurrentEnrollmentConfirmation.ed_enroll_confirmation_deleted = 1;
-            await CurrentEnrollmentConfirmation.save();
+            await enrollmentConfirmation.removeRecord(req, confirmationResource, ID);
             res.status(201).json("Confirmação da matrícula deletada");
         } catch (error) {
             res.json(error);
@@ -170,15 +176,16 @@ const StudentEnrollmentConfirmationUpdate = async(req, res)=>{
 
       if(CheckInternet() === true){
         try {
-            const CurrentEnrollmentConfirmation = await StudentEnrollmentConfirmationModel.findOne({where:{ ed_enroll_confirmation_id:ID,ed_enroll_confirmation_student_code:enrollment_student_code}})
+            const CurrentEnrollmentConfirmation = await enrollmentConfirmation.one(req, confirmationResource, ID)
             if(!CurrentEnrollmentConfirmation){
               return res.status(400).json("Confirmação da matrícula não encontrada");
             }  
   
-            CurrentEnrollmentConfirmation.ed_enroll_confirmation_payment_service = enrollment_service_code;   
-            CurrentEnrollmentConfirmation.ed_enroll_confirmation_class = enrollment_class; 
-  
-            await CurrentEnrollmentConfirmation.save();
+            await enrollmentConfirmation.updateRecord(req, confirmationResource, ID, {
+              ed_enroll_confirmation_student_code: enrollment_student_code,
+              ed_enroll_confirmation_payment_service: enrollment_service_code,
+              ed_enroll_confirmation_class: enrollment_class,
+            });
             res.status(201).json("Confirmação da matrícula atualizado com sucesso");
         } catch (error) {
             res.json(error);

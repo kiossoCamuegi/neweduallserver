@@ -306,9 +306,23 @@ async function _smsLog(resLike, reqLike, { phone, message, institute, studentId,
   } catch (e) { console.error("[SMS log]", e.message); }
 }
 
-function buildSMSMessage(name, daysLate, months, fine, currency, className) {
-  const m = months > 1 ? `${months} meses` : "1 mês";
-  return `EduAll | O/A aluno(a) ${name} (${className}) tem ${m} de propina em atraso (${daysLate} dia(s) útil/úteis). Multa: ${Number(fine).toFixed(2)} ${currency || ""}. Regularize para evitar bloqueio.`;
+function buildSMSMessage(name, daysLate, months, fine, currency, className, req) {
+  const { messageFor, requestLanguage } = require("../i18n/messages");
+  const language = requestLanguage(req);
+  const localizedMonths = {
+    "pt-PT": months > 1 ? `${months} meses` : "1 mês",
+    en: months > 1 ? `${months} months` : "1 month",
+    es: months > 1 ? `${months} meses` : "1 mes",
+    fr: months > 1 ? `${months} mois` : "1 mois",
+  }[language];
+  return messageFor("SMS_FEE_OVERDUE", language, {
+    name,
+    className,
+    months: localizedMonths,
+    daysLate,
+    fine: Number(fine).toFixed(2),
+    currency: currency || "",
+  });
 }
 
 const STUDENT_CONTACT_FIELDS = `
@@ -1074,7 +1088,7 @@ const SendSMSToResponsibles = async (req, res) => {
           if (days > maxDays) maxDays = days;
         }
         if (totalFine <= 0) continue;
-        const msg = buildSMSMessage(student.ed_student_name, maxDays, months, totalFine, coin.ed_coin_code || "", student.ed_class_name || "");
+        const msg = buildSMSMessage(student.ed_student_name, maxDays, months, totalFine, coin.ed_coin_code || "", student.ed_class_name || "", req);
         for (const phone of phones) {
           const r = await sendSMSViaTelco(phone, msg, institute, student.ed_student_id, res, req);
           if (r.sent) sentCount++; else failCount++;
@@ -1178,7 +1192,7 @@ async function runFineEngineForInstitute(institute, reqLike, resLike) {
           [student.ed_student_id, institute, todayStr], true,
           { db: "eduall_sms_records", type: "select", data: reqLike }) || [null];
         if (!alreadySMS && phones.length) {
-          const msg = buildSMSMessage(student.ed_student_name, maxDaysLate, overdueCount, totalFine, coin.ed_coin_code || "", student.ed_class_name || "");
+          const msg = buildSMSMessage(student.ed_student_name, maxDaysLate, overdueCount, totalFine, coin.ed_coin_code || "", student.ed_class_name || "", reqLike);
           for (const phone of phones) {
             const r = await sendSMSViaTelco(phone, msg, institute, student.ed_student_id, safeRes, reqLike);
             if (r.sent) smsSentCount++;

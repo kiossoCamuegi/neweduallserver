@@ -7,6 +7,7 @@ const _cacheGet = async (key) => { try { const v = await Cache.eduallGet(key); r
 const _cacheSet = async (key, value, ttl) => { try { if (value !== undefined && value !== null) await Cache.eduallSet(key, value, ttl); } catch (e) { /* cache indisponível: ignorado */ } };
 const _cacheClear = async (...patterns) => { for (const p of patterns) { try { await Cache.eduallClear(p); } catch (e) { /* ignorado */ } } };
 const { RegisterAuditAction } = require("./Auditory");
+const { authenticatedUserId, requireSelf, tenantCode } = require("../auth/ownership");
 
 const RegisterUserChilds = async (req, res) => {
     try {
@@ -61,12 +62,21 @@ const UserChildDelete = async (req, res) => {
 
 const ChewckSingleUserChilds = async (req, res) => {
     try {
-        const _ck = `parentChilds:check:${req.params.USERCODE}`;
+        if (!requireSelf(req, res, "USERCODE")) return;
+        const instituteCode = tenantCode(req);
+        if (!instituteCode) return res.status(403).json({ success: false, code: "TENANT_REQUIRED" });
+        const _ck = `parentChilds:check:${instituteCode}:${req.params.USERCODE}`;
         const _hit = await _cacheGet(_ck);
         if (_hit !== null) return res.status(200).json(_hit);
         const { USERCODE } = req.params;
-        const query = `SELECT * FROM eduall_parent_childrens WHERE ed_parent_children_UserCode = ?  AND ed_parent_children_deleted = 0`;
-        const PARAMS = [USERCODE];
+        const query = `SELECT pc.*
+          FROM eduall_parent_childrens pc
+          INNER JOIN eduall_students s ON s.ed_student_id = pc.ed_parent_children_code
+            AND s.ed_student_deleted = 0
+          WHERE pc.ed_parent_children_UserCode = ?
+            AND pc.ed_parent_children_deleted = 0
+            AND s.ed_student_institute_code = ?`;
+        const PARAMS = [USERCODE, instituteCode];
         const result = await ExecuteQuery(res, query, PARAMS, true, { db: "eduall_parent_childrens", type: "select", data: req });
         await _cacheSet(_ck, result, 300);
         res.status(200).json(result);
@@ -78,10 +88,15 @@ const ChewckSingleUserChilds = async (req, res) => {
 
 const GetSingleUserChilds = async (req, res) => {
     try {
-        const _ck = `parentChilds:me:${req.session.user.eduall_user_session_ID}`;
+        const userId = authenticatedUserId(req);
+        const instituteCode = tenantCode(req);
+        if (!userId || !instituteCode) {
+          return res.status(403).json({ success: false, code: "SESSION_SCOPE_REQUIRED" });
+        }
+        const _ck = `parentChilds:me:${instituteCode}:${userId}`;
         const _hit = await _cacheGet(_ck);
         if (_hit !== null) return res.status(200).json(_hit);
-      const ID = req.session.user.eduall_user_session_ID;
+      const ID = userId;
         const query = `
             SELECT * 
             FROM eduall_parent_childrens 
@@ -97,6 +112,7 @@ const GetSingleUserChilds = async (req, res) => {
                 AND eduall_students.ed_student_deleted = 0 
                 AND eduall_parent_childrens.ed_parent_children_deleted = 0 
                 AND eduall_parent_childrens.ed_parent_children_UserCode = ?
+                AND eduall_students.ed_student_institute_code = ?
                 AND (
                 lic.ed_institute_licence_endDate IS NOT NULL 
                 AND lic.ed_institute_licence_endDate > NOW()
@@ -105,7 +121,7 @@ const GetSingleUserChilds = async (req, res) => {
         `;
 
 
-      const PARAMS = [ID];
+      const PARAMS = [ID, instituteCode];
       const result = await ExecuteQuery(res, query, PARAMS, true, {
         db: "eduall_parent_childrens",
         type: "select",
@@ -128,15 +144,21 @@ const GetSingleUserChilds = async (req, res) => {
 
 const GetUserChilds = async (req, res) => {
     try {
-        const _ck = `parentChilds:user:${req.params.ID}`;
+        if (!requireSelf(req, res)) return;
+        const instituteCode = tenantCode(req);
+        if (!instituteCode) {
+          return res.status(403).json({ success: false, code: "TENANT_REQUIRED" });
+        }
+        const _ck = `parentChilds:${instituteCode}:user:${req.params.ID}`;
         const _hit = await _cacheGet(_ck);
         if (_hit !== null) return res.status(200).json(_hit);
         const { ID } = req.params;
         const query = `SELECT * FROM eduall_parent_childrens LEFT JOIN eduall_students ON eduall_parent_childrens.ed_parent_children_code = eduall_students.ed_student_id
         LEFT JOIN eduall_institutes ON eduall_students.ed_student_institute_code = eduall_institutes.ed_institute_code
         WHERE eduall_institutes.ed_institute_deleted = 0 AND eduall_students.ed_student_deleted = 0 AND eduall_parent_childrens.ed_parent_children_deleted = 0 
-        AND eduall_parent_childrens.ed_parent_children_UserCode = ?`;
-        const PARAMS = [ID];
+        AND eduall_parent_childrens.ed_parent_children_UserCode = ?
+        AND eduall_students.ed_student_institute_code = ?`;
+        const PARAMS = [ID, instituteCode];
         const result = await ExecuteQuery(res, query, PARAMS, true, { db: "eduall_parent_childrens", type: "select", data: req });
         await _cacheSet(_ck, result, 300);
         res.status(200).json(result);

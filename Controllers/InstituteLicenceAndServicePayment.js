@@ -97,7 +97,7 @@ const GetAllInstituteServicePaymentsByInstituteCode = async(req,res)=>{
 
    
 const GetCurrentInstituteByCode = async(req,res)=>{
-   console.log(req.session.user.eduall_user_session_curentinstitute);
+   console.log("[InstitutePayment] operation=institute.lookup status=started");
    const  query = 'SELECT * FROM eduall_institutes WHERE ed_institute_deleted = 0 AND ed_institute_code = ?';
    const PARAMS = [req.session.user.eduall_user_session_curentinstitute];
    DATABASERUN(res, query , PARAMS, 0);

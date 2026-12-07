@@ -1,5 +1,7 @@
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 
 const GetSpecificFiles = async (req, res) => {
@@ -16,6 +18,19 @@ const GetSpecificFiles = async (req, res) => {
 
 const RegisterFile = async (req, res) => {
     try {
+        const signature = fs.readFileSync(req.file.path).subarray(0, 8);
+        const extension = path.extname(req.file.path).toLowerCase();
+        const valid = (
+            (extension === '.pdf' && signature.subarray(0, 5).equals(Buffer.from('%PDF-')))
+            || (extension === '.png' && signature.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
+            || (['.jpg', '.jpeg'].includes(extension) && signature[0] === 0xff && signature[1] === 0xd8)
+            || (extension === '.webp' && signature.subarray(0, 4).toString() === 'RIFF')
+            || (['.xlsx', '.docx'].includes(extension) && signature.subarray(0, 2).toString() === 'PK')
+        );
+        if (!valid) {
+            fs.unlinkSync(req.file.path);
+            return res.status(415).json({ success: false, message: "Tipo de arquivo inválido." });
+        }
         const query = `INSERT INTO eduall_files(ed_file_name, ed_file_code, ed_file_size, ed_file_type, 
         ed_file_extension, ed_file_type_of_use, ed_file_institute_code) VALUES(?,?,?,?,?,?,?)`;
         const PARAMS = [req.file.path, req.body.file_code, req.body.file_size, req.body.file_type,
@@ -48,12 +63,29 @@ const FileDelete = async (req, res) => {
 const storage = multer.diskStorage({
     destination: 'assets',
     filename: (req, file, cb) => {
-        return cb(null, `eduall_file_${file.fieldname}_${Date.now()}_${Math.random(1, 38939839398888002) + Math.random(100, 389398393993102)}_${path.extname(file.originalname)}`);
+        const extension = path.extname(file.originalname).toLowerCase();
+        return cb(null, `eduall_${Date.now()}_${crypto.randomBytes(16).toString('hex')}${extension}`);
     }
 });
 
 const uploadFiles = multer({
-    storage: storage
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    fileFilter: (_req, file, cb) => {
+        const extension = path.extname(file.originalname).toLowerCase();
+        const allowed = {
+            '.pdf': ['application/pdf'],
+            '.png': ['image/png'],
+            '.jpg': ['image/jpeg'],
+            '.jpeg': ['image/jpeg'],
+            '.webp': ['image/webp'],
+            '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+            '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        };
+        return allowed[extension]?.includes(file.mimetype)
+            ? cb(null, true)
+            : cb(Object.assign(new Error('UNSUPPORTED_UPLOAD_TYPE'), { code: 'UNSUPPORTED_UPLOAD_TYPE' }));
+    },
 }).single('file_name');
 
 module.exports = { GetSpecificFiles, RegisterFile, uploadFiles , FileDelete};

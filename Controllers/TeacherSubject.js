@@ -2,6 +2,7 @@ const fs   = require("fs").promises;  // ← MUDANÇA: .promises para async
 const path = require("path");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const { errorPayload } = require("../i18n/messages");
 
 const GetTeacherSubjects = async (req, res) => {
    try {
@@ -26,10 +27,8 @@ const GetTeacherSubjectsData = async (req, res) => {
     const instituteCode = req.session?.user?.eduall_user_session_curentinstitute;
 
     if (!instituteCode) {
-      return res.status(400).json({
-        success: false,
-        message: "Código da instituição não encontrado na sessão.",
-      });
+      return sendError(res, 400, "SEM_INSTITUICAO",
+        "Código da instituição não encontrado na sessão.");
     }
 
     /* ══════════════════════════════════════════════════════════
@@ -306,11 +305,9 @@ const GetTeacherSubjectsData = async (req, res) => {
 
   } catch (err) {
     console.error("Erro em GetTeacherSubjectsData:", err);
-    res.status(500).json({
-      success: false,
-      message: "Erro ao obter dados dos professores.",
-      error: err.message,
-    });
+    return sendError(res, 500, "ERRO_SERVIDOR",
+      "Erro ao obter dados dos professores.",
+      err?.message ? { debug: err.message } : null);
   }
 };
 
@@ -380,7 +377,12 @@ const TeacherSubjectDelete = async (req, res) => {
 const isFilled = (v) => String(v ?? "").trim() !== "";
 
 const sendError = (res, httpStatus, code, msg, details = null) => { 
-  const payload = { success: false, code, msg };
+  const translated = errorPayload(res.req, code, {
+    status: httpStatus,
+    fallback: msg,
+    compat: { success: false, msg },
+  });
+  const payload = { ...translated, msg: translated.message };
   if (details) payload.details = details;
   return res.status(httpStatus).json(payload);
 };

@@ -2,6 +2,15 @@
 const axios = require("axios");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const Cache = require("../Functions/CacheRoutes");
+const {
+  cleanRow,
+  csvValue,
+  groupRows,
+  normalizeSearch,
+  periodRange,
+  statusFor,
+  categoryFor,
+} = require("../services/auditLogs");
 
 /* =============== Cache ===============
  * Notificações são lidas com muita frequência (badge de não-lidas,
@@ -737,6 +746,196 @@ const GetInstitutionAuditSummary = async (req, res) => {
   }
 };
 
+function auditFilters(req) {
+  const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+  const natural = normalizeSearch(req.query.search);
+  const period = String(req.query.period || natural.period || "").trim();
+  const range = periodRange(period, req.query.from, req.query.to);
+  const conditions = ["a.ed_auditory_institute_code = ?"];
+  const params = [instituteCode];
+  if (range) {
+    conditions.push("a.ed_auditory_registerDate >= ?", "a.ed_auditory_registerDate < ?");
+    params.push(range.start, range.end);
+  }
+  if (natural.terms) {
+    conditions.push("(a.ed_auditory_form LIKE ? OR a.ed_auditory_description LIKE ?)");
+    params.push(`%${natural.terms}%`, `%${natural.terms}%`);
+  }
+  if (req.query.origin) {
+    conditions.push("a.ed_auditory_form = ?");
+    params.push(String(req.query.origin).slice(0, 160));
+  }
+  const actionFilters = {
+    create: 1,
+    update: 2,
+    delete: 3,
+  };
+  if (actionFilters[req.query.action]) {
+    conditions.push("a.ed_auditory_action = ?");
+    params.push(actionFilters[req.query.action]);
+  }
+  return { conditions, params, natural, period };
+}
+
+function filterDecoratedRows(rows, req, filter) {
+  const status = String(req.query.status || filter.natural.status || "");
+  const category = String(req.query.category || "");
+  return rows.filter((row) => {
+    const decorated = cleanRow(row, req.get("accept-language"));
+    return (!status || status === "all" || decorated.status === status)
+      && (!category || category === "all" || decorated.category === category);
+  });
+}
+
+const GetAuditExperiencePage = async (req, res) => {
+  try {
+    const filter = auditFilters(req);
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const where = filter.conditions.join(" AND ");
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT a.ed_auditory_id, a.ed_auditory_action, a.ed_auditory_description,
+              a.ed_auditory_form, a.ed_auditory_user_code, a.ed_auditory_registerDate
+         FROM eduall_auditory a
+        WHERE ${where}
+        ORDER BY a.ed_auditory_registerDate DESC, a.ed_auditory_id DESC
+        LIMIT 10000`,
+      filter.params,
+      true,
+      { db: "eduall_auditory", type: "select", data: req }
+    );
+    const filtered = filterDecoratedRows(rows || [], req, filter)
+      .map((row) => cleanRow(row, req.get("accept-language")));
+    const start = (page - 1) * limit;
+    const data = filtered.slice(start, start + limit);
+    return res.json({
+      data,
+      groups: req.query.grouped === "true" ? groupRows(filtered) : [],
+      meta: {
+        page,
+        limit,
+        total: filtered.length,
+        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+        capped: (rows || []).length >= 10000,
+        filters: { status: req.query.status || filter.natural.status || null, period: filter.period || null },
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ code: "AUDIT_LIST_FAILED" });
+  }
+};
+
+const GetAuditDashboard = async (req, res) => {
+  try {
+    const filter = auditFilters(req);
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT a.ed_auditory_id, a.ed_auditory_action, a.ed_auditory_description,
+              a.ed_auditory_form, a.ed_auditory_user_code, a.ed_auditory_registerDate
+         FROM eduall_auditory a
+        WHERE ${filter.conditions.join(" AND ")}
+        ORDER BY a.ed_auditory_registerDate DESC
+        LIMIT 10000`,
+      filter.params,
+      true,
+      { db: "eduall_auditory", type: "select", data: req }
+    );
+    const filtered = filterDecoratedRows(rows || [], req, filter);
+    const byStatus = { success: 0, warning: 0, error: 0, info: 0 };
+    const byDay = new Map();
+    const byOrigin = new Map();
+    filtered.forEach((row) => {
+      const status = statusFor(row);
+      byStatus[status] = (byStatus[status] || 0) + 1;
+      const day = String(row.ed_auditory_registerDate).slice(0, 10);
+      const point = byDay.get(day) || { date: day, total: 0, errors: 0, warnings: 0 };
+      point.total += 1;
+      if (status === "error") point.errors += 1;
+      if (status === "warning") point.warnings += 1;
+      byDay.set(day, point);
+      const origin = String(row.ed_auditory_form || "Sistema").slice(0, 80);
+      const current = byOrigin.get(origin) || { name: origin, total: 0, problems: 0 };
+      current.total += 1;
+      if (status === "error" || status === "warning") current.problems += 1;
+      byOrigin.set(origin, current);
+    });
+    return res.json({
+      summary: {
+        total: filtered.length,
+        success: byStatus.success,
+        warnings: byStatus.warning,
+        errors: byStatus.error,
+        recent: filtered.filter((row) => Date.now() - new Date(row.ed_auditory_registerDate).getTime() <= 60 * 60 * 1000).length,
+      },
+      activity: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
+      statusDistribution: byStatus,
+      origins: [...byOrigin.keys()].sort((a, b) => a.localeCompare(b)),
+      problemOrigins: [...byOrigin.values()].sort((a, b) => b.problems - a.problems).slice(0, 6),
+      capped: (rows || []).length >= 10000,
+    });
+  } catch {
+    return res.status(500).json({ code: "AUDIT_SUMMARY_FAILED" });
+  }
+};
+
+const GetAuditEventDetail = async (req, res) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ code: "INVALID_EVENT_ID" });
+    const instituteCode = req.session.user.eduall_user_session_curentinstitute;
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT a.ed_auditory_id, a.ed_auditory_action, a.ed_auditory_description,
+              a.ed_auditory_form, a.ed_auditory_user_code, a.ed_auditory_registerDate
+         FROM eduall_auditory a
+        WHERE a.ed_auditory_id = ? AND a.ed_auditory_institute_code = ?
+        LIMIT 1`,
+      [id, instituteCode],
+      true,
+      { db: "eduall_auditory", type: "select", data: req }
+    );
+    if (!rows?.[0]) return res.status(404).json({ code: "AUDIT_EVENT_NOT_FOUND" });
+    return res.json(cleanRow(rows[0], req.get("accept-language")));
+  } catch {
+    return res.status(500).json({ code: "AUDIT_DETAIL_FAILED" });
+  }
+};
+
+const ExportAuditEvents = async (req, res) => {
+  try {
+    const filter = auditFilters(req);
+    const rows = await ExecuteQuery(
+      res,
+      `SELECT a.ed_auditory_id, a.ed_auditory_action, a.ed_auditory_description,
+              a.ed_auditory_form, a.ed_auditory_registerDate
+         FROM eduall_auditory a
+        WHERE ${filter.conditions.join(" AND ")}
+        ORDER BY a.ed_auditory_registerDate DESC
+        LIMIT 10000`,
+      filter.params,
+      true,
+      { db: "eduall_auditory", type: "select", data: req }
+    );
+    const data = filterDecoratedRows(rows || [], req, filter).map((row) => cleanRow(row, req.get("accept-language")));
+    const format = req.query.format === "json" ? "json" : "csv";
+    const filename = `audit-events-${new Date().toISOString().slice(0, 10)}.${format}`;
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    if (format === "json") {
+      res.type("application/json").send(JSON.stringify({ exportedAt: new Date().toISOString(), total: data.length, events: data }, null, 2));
+      return;
+    }
+    const headers = ["id", "timestamp", "status", "category", "origin", "title", "description"];
+    const lines = [headers.join(","), ...data.map((row) => [
+      row.id, row.timestamp, row.status, row.category, row.origin, row.title, row.description,
+    ].map(csvValue).join(","))];
+    res.type("text/csv; charset=utf-8").send(`\uFEFF${lines.join("\r\n")}`);
+  } catch {
+    res.status(500).json({ code: "AUDIT_EXPORT_FAILED" });
+  }
+};
+
 module.exports = {
   RegisterAuditAction,
   joinSocketRooms,
@@ -746,6 +945,10 @@ module.exports = {
   GetAllAuditActionsForAllInstitutes,
   GetInstitutionAuditPage,
   GetInstitutionAuditSummary,
+  GetAuditExperiencePage,
+  GetAuditDashboard,
+  GetAuditEventDetail,
+  ExportAuditEvents,
 };
 
 

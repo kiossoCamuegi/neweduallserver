@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
 const { clearAccessCache } = require("../services/accessControl");
+const { authenticatedUserId, requireSelf, tenantCode } = require("../auth/ownership");
 
 const BCRYPT_ROUNDS = 12;
 const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$";
@@ -569,6 +570,7 @@ const UnifiedAccountRegister = async (req, res) => {
       access_system         = 0,
       access_configuration  = 0,
       access_portal         = 0,
+      customMenuIds         = [],
     } = req.body;
 
     log.step("employeeId",          employeeId);
@@ -731,6 +733,16 @@ const UnifiedAccountRegister = async (req, res) => {
       if (res.headersSent) return;
       username = dr.username;
       log.ok(`Dashboard processado — username: ${username} | alreadyExisted: ${dr.alreadyExisted}`);
+    }
+
+    if (doDashboard && Array.isArray(customMenuIds) && customMenuIds.length) {
+      const { assignMenusToUser } = require("../services/customMenus");
+      await assignMenusToUser({
+        tenant: instituteCode,
+        userId,
+        menuIds: customMenuIds,
+        actor: req.user?.cr_usercode || req.session?.user?.eduall_user_session_ID,
+      });
     }
 
     if (doApps) {
@@ -1645,6 +1657,7 @@ const GetSingleInstituteAccount = async (req, res) => {
 
 const GetSingleUserInstitutes = async (req, res) => {
   try {
+    if (!requireSelf(req, res, "CODE")) return;
     const { CODE } = req.params;
     if (!CODE) {
       return res.status(400).json({ success: false, msg: "Código do usuário inválido!" });
@@ -1823,12 +1836,20 @@ const GetSingleUserInstitutes = async (req, res) => {
 
 const GetSingleUserInstitutesTeacherAccounts = async (req, res) => {
   try {
+    if (!requireSelf(req, res, "CODE")) return;
     const { CODE } = req.params;
     if (!CODE) return res.status(400).json({ success: false, msg: "Código do usuário inválido!" });
+    const instituteCode = tenantCode(req);
+    if (!instituteCode) return res.status(403).json({ success: false, code: "TENANT_REQUIRED" });
 
     const rows = await ExecuteQuery(
       res,
-      `SELECT ui.*, i.*, e.*, l.*
+      `SELECT ui.ed_user_institute_id, ui.ed_user_institute_userCode,
+              ui.ed_user_institute_employeeCode, ui.ed_user_institute_code,
+              i.ed_institute_code, i.ed_institute_name, i.ed_institute_active,
+              e.ed_employee_id, e.ed_employee_code, e.ed_employee_name,
+              e.ed_employee_picture, e.ed_employee_email, e.ed_employee_charge,
+              l.ed_institute_licence_endDate, l.ed_institute_licence_type
        FROM eduall_user_institutes ui
        INNER JOIN eduall_institutes i ON ui.ed_user_institute_code = i.ed_institute_code
        INNER JOIN eduall_employees e
@@ -1837,8 +1858,10 @@ const GetSingleUserInstitutesTeacherAccounts = async (req, res) => {
          ON l.ed_institute_licence_instituteCode = i.ed_institute_code
          AND l.ed_institute_licence_type IN (0, 2, 3, 4, 5)
          AND l.ed_institute_licence_endDate > NOW()
-       WHERE ui.ed_user_institute_deleted = 0 AND ui.ed_user_institute_userCode = ?`,
-      [CODE],
+       WHERE ui.ed_user_institute_deleted = 0
+         AND ui.ed_user_institute_userCode = ?
+         AND ui.ed_user_institute_code = ?`,
+      [authenticatedUserId(req), instituteCode],
       true,
       { db: "eduall_user_institutes", type: "select", data: req }
     );
@@ -1884,3 +1907,4 @@ module.exports = {
   VALID_APP_TYPES,
   LIBRARY_ACCOUNT_TYPES,
 };
+

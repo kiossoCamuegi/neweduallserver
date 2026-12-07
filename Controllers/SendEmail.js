@@ -87,7 +87,7 @@ const SendEmailToContacts = async (req, res) => {
    const Code = generateRandomString(700);
 
 
-   console.log(req.body);
+   // Do not log email recipients or message content.
    try {   
       const emailList = JSON.parse(req.body.Emails) 
         if (!emailList || emailList.length === 0) {
@@ -306,7 +306,7 @@ const SendEmailToContacts = async (req, res) => {
       }
    } catch (error) {
       console.clear() 
-      console.log(req.body, error)
+      console.error("[EMAIL] Send failed", error?.code || "SEND_FAILED")
       return res.status(400).json({ status: 300, success: false, error: true, msg: error.message });
    } 
 };

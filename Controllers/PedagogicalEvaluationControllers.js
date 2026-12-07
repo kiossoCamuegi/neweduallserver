@@ -1,18 +1,19 @@
 // CACHE-OPT v5 (aplicado por apply_cache_optimizations.py)
-/* ═══════════════════════════════════════════════════════════════════════════
-   PedagogicalEvaluation.js — Controller de Avaliação Pedagógica
+/* 
+   PedagogicalEvaluation.js  Controller de Avaliação Pedagógica
    Segue o mesmo padrão dos controllers Employees.js / TeacherTimings.js:
    ExecuteQuery + Cache.eduall* + RegisterAuditAction + validações dedicadas.
-═══════════════════════════════════════════════════════════════════════════ */
+ */
 
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const Cache = require("../Functions/CacheRoutes");
 const { RegisterAuditAction } = require("./Auditory");
+const { errorPayload } = require("../i18n/messages");
 
 const EVALUATION_CACHE_TTL = 3600;
 
  
-/* ─── Chaves de cache ──────────────────────────────────────────────────── */
+/*  Chaves de cache  */
 const CacheKeys = {
   list: (instituteCode) => `pedagogicalEvaluation:${instituteCode}:list`,
   single: (id, instituteCode) => `pedagogicalEvaluation:${instituteCode}:single:${id}`,
@@ -22,7 +23,7 @@ const CacheKeys = {
   all: (instituteCode) => `pedagogicalEvaluation:${instituteCode}:*`,
 };
 
-/* ─── Constantes de domínio (espelham o frontend) ─────────────────────── */
+/*  Constantes de domínio (espelham o frontend)  */
 const PERIODOS = ["1º Trimestre", "2º Trimestre", "3º Trimestre", "4º Trimestre"];
 
 const CRITERIA_KEYS = [
@@ -42,11 +43,11 @@ const PLAN_AREAS = ["Planeamento", "Pontualidade", "Metodologia", "Gestão da tu
 const PLAN_RESPONSIBLES = ["Coordenador Pedagógico", "Direção Pedagógica", "Chefe de Departamento"];
 const ESTADOS = ["Rascunho", "Concluída", "Em acompanhamento"];
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   HELPERS DE CÁLCULO — espelham exactamente a lógica usada no frontend
+/* 
+   HELPERS DE CÁLCULO  espelham exactamente a lógica usada no frontend
    (calculateAverage / getClassification) para garantir que o valor gravado
    na BD é sempre consistente com o que o utilizador viu no formulário.
-═══════════════════════════════════════════════════════════════════════════ */
+ */
 const isFilled = (v) => String(v ?? "").trim() !== "";
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -71,9 +72,9 @@ function resolveEstado(requestedStatus, media) {
   return media < 3 ? "Em acompanhamento" : "Concluída";
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   VALIDAÇÕES
-═══════════════════════════════════════════════════════════════════════════ */
+/* 
+   VALIDAES
+ */
 function ValidateEvaluationFields(body, { requireComplete } = {}) {
   const errors = [];
 
@@ -112,20 +113,33 @@ function ValidateEvaluationFields(body, { requireComplete } = {}) {
   return errors;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   RESPOSTAS PADRÃO
-═══════════════════════════════════════════════════════════════════════════ */
+/* 
+   RESPOSTAS PADRO
+ */
 const sendError = (res, httpStatus, msg, errors = null) => {
-  const payload = { success: false, msg };
+  let code = httpStatus >= 500 ? "SERVER_ERROR" : "VALIDATION_ERROR";
+  if (msg === "Avaliação não encontrada." || msg === "Avaliação não encontrada ou já foi removida.") {
+    code = "EVALUATION_NOT_FOUND";
+  } else if (msg === "Período inválido.") {
+    code = "EVALUATION_PERIOD_INVALID";
+  } else if (msg === "Professor não encontrado.") {
+    code = "EVALUATION_PROFESSOR_NOT_FOUND";
+  }
+  const translated = errorPayload(res.req, code, {
+    status: httpStatus,
+    fallback: msg,
+    compat: { success: false, msg },
+  });
+  const payload = { ...translated, msg: translated.message };
   if (errors) payload.errors = errors;
   return res.status(httpStatus).json(payload);
 };
 const sendOk = (res, httpStatus, payload = {}) => res.status(httpStatus).json({ success: true, ...payload });
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   FETCH BASE (sem cache) — inclui dados do professor (nome, avatar, cargo)
+/* 
+   FETCH BASE (sem cache)  inclui dados do professor (nome, avatar, cargo)
    e do avaliador via JOIN a eduall_employees.
-═══════════════════════════════════════════════════════════════════════════ */
+ */
 const FetchEvaluations = async (res, req, instituteCode) => {
   const query = `
     SELECT
@@ -175,18 +189,18 @@ const FetchSingleEvaluation = async (res, req, id, instituteCode) => {
   return rows && rows[0] ? rows[0] : null;
 };
 
-/* ─── Refrescar cache (limpa tudo e repõe a lista) ─────────────────────── */
+/*  Refrescar cache (limpa tudo e repõe a lista)  */
 const RefreshEvaluationCache = async (res, req, instituteCode) => {
   const startTime = Date.now();
 
   await Cache.eduallClear(CacheKeys.all(instituteCode));
-  console.log(`📦🧹 CACHE -> limpa (avaliações) para institute ${instituteCode}`);
+  console.log(` CACHE -> limpa (avaliações) para institute ${instituteCode}`);
 
   const rows = await FetchEvaluations(res, req, instituteCode);
   await Cache.eduallSet(CacheKeys.list(instituteCode), rows, EVALUATION_CACHE_TTL);
 
   const duration = Date.now() - startTime;
-  console.log(`🗄️🐢 BASE DE DADOS (lento) -> cache de avaliações reposta em ${duration}ms para institute ${instituteCode}`);
+  console.log(`️ BASE DE DADOS (lento) -> cache de avaliações reposta em ${duration}ms para institute ${instituteCode}`);
 
   return rows;
 };
@@ -194,7 +208,7 @@ const RefreshEvaluationCache = async (res, req, instituteCode) => {
 /* ===================== GET OPERATIONS (COM CACHE) ===================== */
 
 /**
- * GET ALL — Listar todas as avaliações pedagógicas do instituto (inclui rascunhos)
+ * GET ALL  Listar todas as avaliações pedagógicas do instituto (inclui rascunhos)
  */
 const GetEvaluations = async (req, res) => {
   try {
@@ -205,7 +219,7 @@ const GetEvaluations = async (req, res) => {
     const cached = await Cache.eduallGet(cacheKey);
     if (cached !== null) {
       const duration = Date.now() - startTime;
-      console.log(`📦⚡ CACHE (rápido) -> GetEvaluations demorou ${duration}ms (${cacheKey})`);
+      console.log(` CACHE (rápido) -> GetEvaluations demorou ${duration}ms (${cacheKey})`);
       return res.status(200).json(cached);
     }
 
@@ -213,16 +227,16 @@ const GetEvaluations = async (req, res) => {
     await Cache.eduallSet(cacheKey, rows, EVALUATION_CACHE_TTL);
 
     const duration = Date.now() - startTime;
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> GetEvaluations demorou ${duration}ms (${cacheKey})`);
+    console.log(`️ BASE DE DADOS (lento) -> GetEvaluations demorou ${duration}ms (${cacheKey})`);
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar avaliações pedagógicas!", error: error.message });
+    sendError(res, 500, "Falha ao buscar avaliações pedagógicas!");
   }
 };
 
 /**
- * GET SINGLE — Obter uma avaliação específica
+ * GET SINGLE  Obter uma avaliação específica
  */
 const GetSingleEvaluation = async (req, res) => {
   try {
@@ -234,7 +248,7 @@ const GetSingleEvaluation = async (req, res) => {
     const cached = await Cache.eduallGet(cacheKey);
     if (cached !== null) {
       const duration = Date.now() - startTime;
-      console.log(`📦⚡ CACHE (rápido) -> GetSingleEvaluation demorou ${duration}ms (${cacheKey})`);
+      console.log(` CACHE (rápido) -> GetSingleEvaluation demorou ${duration}ms (${cacheKey})`);
       return res.status(200).json(cached);
     }
 
@@ -244,16 +258,16 @@ const GetSingleEvaluation = async (req, res) => {
     await Cache.eduallSet(cacheKey, result, EVALUATION_CACHE_TTL);
 
     const duration = Date.now() - startTime;
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> GetSingleEvaluation demorou ${duration}ms (${cacheKey})`);
+    console.log(`️ BASE DE DADOS (lento) -> GetSingleEvaluation demorou ${duration}ms (${cacheKey})`);
 
     res.status(200).json(result);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar avaliação!", error: error.message });
+    sendError(res, 500, "Falha ao buscar avaliação!");
   }
 };
 
 /**
- * GET BY PROFESSOR — Histórico de avaliações de um professor (para o Perfil de Desempenho)
+ * GET BY PROFESSOR  Histórico de avaliações de um professor (para o Perfil de Desempenho)
  */
 const GetEvaluationsByProfessor = async (req, res) => {
   try {
@@ -265,7 +279,7 @@ const GetEvaluationsByProfessor = async (req, res) => {
     const cached = await Cache.eduallGet(cacheKey);
     if (cached !== null) {
       const duration = Date.now() - startTime;
-      console.log(`📦⚡ CACHE (rápido) -> GetEvaluationsByProfessor demorou ${duration}ms (${cacheKey})`);
+      console.log(` CACHE (rápido) -> GetEvaluationsByProfessor demorou ${duration}ms (${cacheKey})`);
       return res.status(200).json(cached);
     }
 
@@ -286,16 +300,16 @@ const GetEvaluationsByProfessor = async (req, res) => {
     await Cache.eduallSet(cacheKey, rows, EVALUATION_CACHE_TTL);
 
     const duration = Date.now() - startTime;
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> GetEvaluationsByProfessor demorou ${duration}ms (${cacheKey})`);
+    console.log(`️ BASE DE DADOS (lento) -> GetEvaluationsByProfessor demorou ${duration}ms (${cacheKey})`);
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar avaliações do professor!", error: error.message });
+    sendError(res, 500, "Falha ao buscar avaliações do professor!");
   }
 };
 
 /**
- * GET BY PERIOD — Todas as avaliações concluídas de um dado trimestre (para gráficos de evolução)
+ * GET BY PERIOD  Todas as avaliações concluídas de um dado trimestre (para gráficos de evolução)
  */
 const GetEvaluationsByPeriod = async (req, res) => {
   try {
@@ -310,7 +324,7 @@ const GetEvaluationsByPeriod = async (req, res) => {
     const cached = await Cache.eduallGet(cacheKey);
     if (cached !== null) {
       const duration = Date.now() - startTime;
-      console.log(`📦⚡ CACHE (rápido) -> GetEvaluationsByPeriod demorou ${duration}ms (${cacheKey})`);
+      console.log(` CACHE (rápido) -> GetEvaluationsByPeriod demorou ${duration}ms (${cacheKey})`);
       return res.status(200).json(cached);
     }
 
@@ -331,16 +345,16 @@ const GetEvaluationsByPeriod = async (req, res) => {
     await Cache.eduallSet(cacheKey, rows, EVALUATION_CACHE_TTL);
 
     const duration = Date.now() - startTime;
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> GetEvaluationsByPeriod demorou ${duration}ms (${cacheKey})`);
+    console.log(`️ BASE DE DADOS (lento) -> GetEvaluationsByPeriod demorou ${duration}ms (${cacheKey})`);
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao buscar avaliações do período!", error: error.message });
+    sendError(res, 500, "Falha ao buscar avaliações do período!");
   }
 };
 
 /**
- * GET DASHBOARD — Estatísticas agregadas para a Visão Geral (KPIs, alertas, watchlist).
+ * GET DASHBOARD  Estatísticas agregadas para a Visão Geral (KPIs, alertas, watchlist).
  * O agrupamento por critério/professor é feito em memória porque os critérios
  * são guardados em JSON (ver nota na definição da tabela).
  */
@@ -353,7 +367,7 @@ const GetEvaluationsDashboard = async (req, res) => {
     const cached = await Cache.eduallGet(cacheKey);
     if (cached !== null) {
       const duration = Date.now() - startTime;
-      console.log(`📦⚡ CACHE (rápido) -> GetEvaluationsDashboard demorou ${duration}ms (${cacheKey})`);
+      console.log(` CACHE (rápido) -> GetEvaluationsDashboard demorou ${duration}ms (${cacheKey})`);
       return res.status(200).json(cached);
     }
 
@@ -410,18 +424,18 @@ const GetEvaluationsDashboard = async (req, res) => {
     await Cache.eduallSet(cacheKey, result, EVALUATION_CACHE_TTL);
 
     const duration = Date.now() - startTime;
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> GetEvaluationsDashboard demorou ${duration}ms (${cacheKey})`);
+    console.log(`️ BASE DE DADOS (lento) -> GetEvaluationsDashboard demorou ${duration}ms (${cacheKey})`);
 
     res.status(200).json(result);
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao calcular estatísticas de avaliação!", error: error.message });
+    sendError(res, 500, "Falha ao calcular estatísticas de avaliação!");
   }
 };
 
-/* ===================== POST OPERATIONS (COM VALIDAÇÃO E CACHE REFRESH) ===================== */
+/* ===================== POST OPERATIONS (COM VALIDAO E CACHE REFRESH) ===================== */
 
 /**
- * POST — Registar nova avaliação pedagógica.
+ * POST  Registar nova avaliação pedagógica.
  * body.evaluation_status = 'Rascunho' | 'Concluída' controla se a validação
  * exige todos os critérios preenchidos e qual o estado final gravado.
  */
@@ -505,10 +519,10 @@ const RegisterEvaluation = async (req, res) => {
       session: req.session,
       action: 1,
       form: "Avaliação Pedagógica",
-      description: `Registou avaliação (${estadoFinal}) do professor "${professorRows[0].ed_employee_name}" — ${req.body.evaluation_periodo}, média ${media}.`,
+      description: `Registou avaliação (${estadoFinal}) do professor "${professorRows[0].ed_employee_name}"  ${req.body.evaluation_periodo}, média ${media}.`,
     });
 
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> RegisterEvaluation: avaliação registada para professor ${req.body.evaluation_professor_code}`);
+    console.log(`️ BASE DE DADOS (lento) -> RegisterEvaluation: avaliação registada para professor ${req.body.evaluation_professor_code}`);
     await RefreshEvaluationCache(res, req, instituteCode);
 
     const insertedId = rows && rows.insertId ? rows.insertId : null;
@@ -519,14 +533,14 @@ const RegisterEvaluation = async (req, res) => {
       data: fullEvaluation || rows,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao registar avaliação!", error: error.message });
+    sendError(res, 500, "Falha ao registar avaliação!");
   }
 };
 
-/* ===================== PUT OPERATIONS (COM VALIDAÇÃO E CACHE REFRESH) ===================== */
+/* ===================== PUT OPERATIONS (COM VALIDAO E CACHE REFRESH) ===================== */
 
 /**
- * PUT — Atualizar avaliação existente (edição de rascunho ou correção de avaliação concluída).
+ * PUT  Atualizar avaliação existente (edição de rascunho ou correção de avaliação concluída).
  */
 const EvaluationUpdate = async (req, res) => {
   try {
@@ -604,7 +618,7 @@ const EvaluationUpdate = async (req, res) => {
       description: `Atualizou avaliação (ID: ${ID}), novo estado "${estadoFinal}", média ${media}.`,
     });
 
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> EvaluationUpdate: avaliação ${ID} atualizada`);
+    console.log(`️ BASE DE DADOS (lento) -> EvaluationUpdate: avaliação ${ID} atualizada`);
     await RefreshEvaluationCache(res, req, instituteCode);
 
     const fullEvaluation = await FetchSingleEvaluation(res, req, ID, instituteCode);
@@ -614,14 +628,14 @@ const EvaluationUpdate = async (req, res) => {
       data: fullEvaluation,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao atualizar avaliação!", error: error.message });
+    sendError(res, 500, "Falha ao atualizar avaliação!");
   }
 };
 
 /* ===================== DELETE OPERATIONS (COM CACHE REFRESH) ===================== */
 
 /**
- * DELETE (soft-delete) — Eliminar avaliação pedagógica
+ * DELETE (soft-delete)  Eliminar avaliação pedagógica
  */
 const EvaluationDelete = async (req, res) => {
   try {
@@ -657,15 +671,15 @@ const EvaluationDelete = async (req, res) => {
       session: req.session,
       action: 3,
       form: "Avaliação Pedagógica",
-      description: `Eliminou avaliação do professor "${found[0].ed_employee_name || "—"}" (${found[0].ed_eval_periodo}), ID: ${ID}.`,
+      description: `Eliminou avaliação do professor "${found[0].ed_employee_name || ""}" (${found[0].ed_eval_periodo}), ID: ${ID}.`,
     });
 
-    console.log(`🗄️🐢 BASE DE DADOS (lento) -> EvaluationDelete: avaliação ${ID} eliminada`);
+    console.log(`️ BASE DE DADOS (lento) -> EvaluationDelete: avaliação ${ID} eliminada`);
     await RefreshEvaluationCache(res, req, instituteCode);
 
     return sendOk(res, 200, { message: "Avaliação eliminada com sucesso!", data: rows });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Falha ao eliminar avaliação!", error: error.message });
+    sendError(res, 500, "Falha ao eliminar avaliação!");
   }
 };
 
@@ -685,7 +699,7 @@ module.exports = {
 /*
 
 
-// ── ROTAS DE AVALIAÇÃO PEDAGÓGICA ──────────────────────────────────────────
+//  ROTAS DE AVALIAO PEDAGGICA 
 
 router.get("/eduallgetevaluations/get/", VerifyToken, GetEvaluations);
 router.get("/eduallgetsingleevaluation/get/:ID", VerifyToken, GetSingleEvaluation);

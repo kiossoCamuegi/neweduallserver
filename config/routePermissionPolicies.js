@@ -2,6 +2,17 @@
 
 const RULES = Object.freeze([
   {
+    id: "offline-sync",
+    access: "authenticated",
+    pattern: /^\/sync(?:\/|$)/i,
+  },
+  {
+    id: "university-education-requirements",
+    access: "module",
+    module: "pedagogy",
+    pattern: /^\/api\/(?:university\/)?(?:grade-windows|timetable-models|timetables|secretariats|enrollment-online)(?:\/|$)/i,
+  },
+  {
     id: "private-static",
     access: "authenticated",
     pattern: /^\/(?:images|assets|videos)(?:\/|$)/i,
@@ -19,9 +30,19 @@ const RULES = Object.freeze([
     pattern: /^\/api\/hr(?:\/|$)/i,
   },
   {
+    id: "desktop-sync",
+    access: "authenticated",
+    pattern: /^\/sync(?:\/|$)/i,
+  },
+  {
     id: "self-profile",
     access: "self",
     pattern: /^\/(?:token|logout|session|api\/session|api\/me\/language|eduallsingleuserdata|eduallgetcurrentuserdata|eduallgetuseraccess|eduallsingleuserchilds|eduallsingleuserstudentaccountsget|eduallgetsingleuserinstitutesteacheraccounts|eduallchangecurrentuserinformation|eduallprofilepictureupdate|eduallprofilecoverimageupdate|eduallchnagecurrentuserpassword)(?:\/|$)/i,
+  },
+  {
+    id: "social-feed",
+    access: "authenticated",
+    pattern: /^\/eduall(?:getcurrentuiserposts|getpostsbyusercontactsandfollowers)(?:\/|$)/i,
   },
   {
     id: "library",

@@ -810,7 +810,7 @@ const RegisterServicePayment = async (req, res) => {
     // ✅ VALIDAR CONSUMO DE SALDO
     // ═══════════════════════════════════════════════════════════════════════════════
     if (balance_used > 0) {
-      console.log(`[SALDO] Balance Used: ${balance_used}`);
+      console.log("[ServicePayment] operation=balance.validation status=used");
 
       if (!observations || !observations.includes("[SALDO CONSUMIDO")) {
         console.error("Consumo de saldo sem nota de descrição");
@@ -842,7 +842,7 @@ const RegisterServicePayment = async (req, res) => {
       }
     }
 
-    console.log(`Dados basicos validos | Aluno: ${studentId} | Servicos: ${services.length}`);
+    console.log(`[ServicePayment] operation=input.validation status=ok services=${services.length}`);
 
     if (has_matricula && has_confirmacao) {
       console.error("Matricula E Confirmacao simultaneas - NAO PERMITIDO");
@@ -1228,7 +1228,7 @@ const RegisterServicePayment = async (req, res) => {
       });
     }
 
-    console.log(`Metodo: ${selectedPaymentMethod.name}`);
+    console.log("[ServicePayment] operation=payment_method.resolved status=ok");
 
     const needsBordereau = requiresBordereau(selectedPaymentMethod.name);
     if (needsBordereau && !paymentReference) {
@@ -1260,19 +1260,14 @@ const RegisterServicePayment = async (req, res) => {
     const feeServiceName = feeEntry?.title || "Serviço de Propinas";
     const feePricePerMonth = feeEntry?.priceVal || 0;
 
-    if (has_matricula) {
-      console.log(`[MATRICULA] Serviço: ${matriculaServiceName} | ID: ${matricula_service} | Turma: ${matriculaClassProvided ? matricula_class : "(nao fornecida)"} | Preço: ${matriculaTotal}`);
-    }
-    if (has_confirmacao) {
-      console.log(`[CONFIRMACAO] Serviço: ${confirmacaoServiceName} | ID: ${confirmacao_service} | Preço: ${confirmacaoTotal}`);
-    }
-    if (alsofeepaymenet && feemonths?.length > 0) {
-      console.log(`[PROPINAS] Serviço: ${feeServiceName} | ID: ${fee_service_code} | Preço/mês: ${feePricePerMonth} | Meses: ${feemonths.length} | Total: ${feesTotalValue}`);
-    }
+    if (has_matricula) console.log("[ServicePayment] operation=enrollment.item status=prepared");
+    if (has_confirmacao) console.log("[ServicePayment] operation=confirmation.item status=prepared");
+    if (alsofeepaymenet && feemonths?.length > 0)
+      console.log(`[ServicePayment] operation=fee.items status=prepared count=${feemonths.length}`);
 
     // ✅ NUNCA REGISTAR PAGAMENTO COM VALOR TOTAL ZERADO
     if (!totalInvoiceValue || totalInvoiceValue <= 0) {
-      console.error(`❌ VALOR TOTAL DA FATURA ZERADO/INVALIDO: ${totalInvoiceValue}`);
+      console.error("[ServicePayment] operation=invoice.total status=invalid");
       return res.status(400).json({
         success: false,
         msg: "O valor total do pagamento não pode ser zero.",
@@ -1280,7 +1275,7 @@ const RegisterServicePayment = async (req, res) => {
       });
     }
 
-    console.log(`Total do pagamento: ${Number(totalInvoiceValue.toFixed(2))}`);
+    console.log("[ServicePayment] operation=invoice.total status=valid");
 
     // ═══════════════════════════════════════════════════════════════════════════════
     // ✅ BUSCAR ALUNO E VALIDAR
@@ -1302,14 +1297,14 @@ const RegisterServicePayment = async (req, res) => {
     );
 
     if (!student) {
-      console.error(`Aluno ${studentId} nao encontrado`);
+      console.error("[ServicePayment] operation=student.lookup status=not_found");
       return res.status(404).json({
         success: false,
         msg: "Aluno nao encontrado.",
       });
     }
 
-    console.log(`Aluno encontrado: ${student.ed_student_name} (${student.ed_student_code})`);
+    console.log("[ServicePayment] operation=student.lookup status=found");
 
     // 🆕 ✅ VERIFICAR MATRICULA NA TABELA eduall_enrollment (TABELA CORRETA)
     //    (fonte de verdade para saber se o aluno já está matriculado)
@@ -1590,7 +1585,7 @@ const RegisterServicePayment = async (req, res) => {
     // Não bloqueamos o fluxo (a fatura já foi criada do lado da Vendus), mas avisamos.
     const vendusGross = Number(vendus.amount_gross);
     if (Number.isFinite(vendusGross) && vendusGross === 0 && totalInvoiceValue > 0) {
-      console.warn(`⚠️ [VENDUS] ALERTA: fatura ${vendus.number} foi criada com amount_gross=0.00 mas o total esperado era ${totalInvoiceValue}. Verificar VENDUS_CreateInvoiceCodeAndDoc.`);
+      console.warn("[VENDUS] operation=invoice.amount status=mismatch");
     }
 
     console.log(`Fatura criada: ${vendus.number}`);
@@ -1712,7 +1707,7 @@ const RegisterServicePayment = async (req, res) => {
         data: req,
       });
 
-      console.log(`Pagamento registado: ${paymentCode}`);
+      console.log("[ServicePayment] operation=payment.persisted status=success");
 
       // ═════════════════════════════════════════════════════════════════════════════
       // ✅ REGISTAR ITENS DE SERVICO (apenas serviços regulares/customizados,
@@ -1721,7 +1716,7 @@ const RegisterServicePayment = async (req, res) => {
       console.log("[BD] Registando itens de servico...");
 
       for (const srv of regularServices) {
-        console.log(`[BD ITEM] Inserindo: code=${srv.code} | amount=${srv.amountVal} | price=${srv.priceVal} | discount=${srv.discountVal}`);
+        console.log("[ServicePayment] operation=payment_item.persisting status=started");
 
         await ExecuteQuery(null,
           `INSERT INTO eduall_service_payment_items (
@@ -1821,7 +1816,8 @@ const RegisterServicePayment = async (req, res) => {
           await ExecuteQuery(
             null,
             `UPDATE eduall_students
-             SET ed_student_class = ?, ed_student_enrolled = 1
+             SET ed_student_class = ?, ed_student_enrolled = 1,
+                 ed_student_awaiting_payment = 0, ed_student_status = 1
              WHERE ed_student_id = ? AND ed_student_institute_code = ?`,
             [newClass, studentId, sessionInstitute],
             false,
@@ -1839,7 +1835,8 @@ const RegisterServicePayment = async (req, res) => {
           await ExecuteQuery(
             null,
             `UPDATE eduall_students
-             SET ed_student_enrolled = 1
+             SET ed_student_enrolled = 1,
+                 ed_student_awaiting_payment = 0, ed_student_status = 1
              WHERE ed_student_id = ? AND ed_student_institute_code = ?`,
             [studentId, sessionInstitute],
             false,
@@ -1879,7 +1876,8 @@ const RegisterServicePayment = async (req, res) => {
         await ExecuteQuery(
           null,
           `UPDATE eduall_students
-           SET ed_student_class = ?, ed_student_enrolled = 2
+           SET ed_student_class = ?, ed_student_enrolled = 2,
+               ed_student_awaiting_payment = 0, ed_student_status = 1
            WHERE ed_student_id = ? AND ed_student_institute_code = ?`,
           [newClass, studentId, sessionInstitute],
           false,
@@ -1974,7 +1972,7 @@ const RegisterServicePayment = async (req, res) => {
       // ✅ REGISTAR EM AUDITORIA
       // ═════════════════════════════════════════════════════════════════════════════
       if (balance_used > 0) {
-        console.log(`[AUDITORIA] Registando consumo de saldo: ${balance_used}`);
+        console.log("[ServicePayment] operation=balance.audit status=started");
 
         await RegisterAuditAction({
           session: req.session,
@@ -2073,7 +2071,7 @@ const RegisterServicePayment = async (req, res) => {
     }
 
   } catch (error) {
-    console.error(`\n[ERRO GERAL]:`, error.message || error);
+    console.error("[ServicePayment] operation=payment.create status=failed");
     console.error(`Stack:`, error.stack);
     console.log("=".repeat(90) + "\n");
 
@@ -2132,7 +2130,7 @@ const ServicePaymentUpdate = async (req, res) => {
       return res.status(401).json({ success: false, msg: "Sessão inválida." });
     }
 
-    console.log(`\n[ServicePaymentUpdate] Atualizando pagamento ${PAYMENTID}...`);
+    console.log("[ServicePayment] operation=payment.update status=started");
     const startTime = Date.now();
 
     const updateFields = [];
@@ -2210,7 +2208,7 @@ const ServicePaymentDelete = async (req, res) => {
       return res.status(401).json({ success: false, msg: "Sessão inválida." });
     }
 
-    console.log(`\n[ServicePaymentDelete] Eliminando pagamento ${PAYMENTID}...`);
+    console.log("[ServicePayment] operation=payment.delete status=started");
     const startTime = Date.now();
 
     await ExecuteQuery(
@@ -2367,7 +2365,7 @@ const GenerateReceiptWithFees = async (req, res) => {
       return res.status(401).json({ success: false, msg: "Sessão inválida." });
     }
 
-    console.log(`\n[GenerateReceiptWithFees] Gerando recibo para ${PAYMENTCODE}...`);
+    console.log("[ServicePayment] operation=receipt.generate status=started");
     const startTime = Date.now();
 
     const [payment] = await ExecuteQuery(
@@ -2383,7 +2381,7 @@ const GenerateReceiptWithFees = async (req, res) => {
     );
 
     if (!payment) {
-      console.error(`Pagamento ${PAYMENTCODE} não encontrado`);
+      console.error("[ServicePayment] operation=receipt.generate status=not_found");
       return res.status(404).json({
         success: false,
         msg: "Pagamento não encontrado.",

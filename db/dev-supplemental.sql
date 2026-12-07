@@ -14,6 +14,10 @@ ALTER TABLE eduall_system_accounts
 ALTER TABLE eduall_user_accounts
   ADD COLUMN IF NOT EXISTS ed_user_account_type VARCHAR(40) NULL;
 
+ALTER TABLE eduall_user_accounts
+  ADD COLUMN IF NOT EXISTS ed_user_account_must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS ed_user_account_temporary_password_expires_at DATETIME NULL;
+
 ALTER TABLE eduall_employees
   ADD COLUMN IF NOT EXISTS ed_employee_department INT NULL;
 

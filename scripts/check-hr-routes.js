@@ -6,7 +6,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const frontendApi = fs.readFileSync(
-  path.join(root, "..", "frontend", "src", "RH_app", "Workspace", "api.js"),
+  path.join(root, "..", "frontend", "src", "modules", "hr", "services", "hrApi.js"),
   "utf8"
 );
 const router = fs.readFileSync(path.join(root, "routes", "HrWorkspace.js"), "utf8");

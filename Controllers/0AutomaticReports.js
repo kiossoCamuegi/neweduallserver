@@ -16,6 +16,8 @@ cloudinary.config({
 
 const ExecuteQuery          = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
+const { documentT, recipientLocale } = require("../i18n/documents");
+const { isHigherEducationLegacyType } = require("../services/institutionProfile");
 
 moment.locale("pt");
 
@@ -60,8 +62,11 @@ function truncate(s, max = 5000) {
   return t.length > max ? t.slice(0, max) : t;
 }
 
-function fmtDT(dt) {
-  return moment(dt).format("DD [de] MMMM [de] YYYY [às] HH:mm");
+function fmtDT(dt, locale = "pt-PT") {
+  return new Intl.DateTimeFormat(locale, {
+    day: "2-digit", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  }).format(new Date(dt));
 }
 
 function normalizePhoneAO(phone) {
@@ -451,7 +456,7 @@ async function buildStudentBundle(res, req, { student_id, institute_code, instit
   ]);
 
   let notesBlock = null;
-  if (Number(institute_type) === 1) {
+  if (isHigherEducationLegacyType(institute_type)) {
     const notes = await getStudentSemesterNotes(res, req, { student_id, class_id, semester, institute_code });
     notesBlock = { mode: "semester", semester: Number(semester || 1), notes };
   } else {
@@ -476,34 +481,35 @@ async function buildStudentBundle(res, req, { student_id, institute_code, instit
 // ═══════════════════════════════════════════════════════════════════════════════
 //  IA — GEMINI + FALLBACK
 // ═══════════════════════════════════════════════════════════════════════════════
-function heuristicFeedback(bundle) {
+function heuristicFeedback(bundle, locale = "pt-PT") {
+  const t = (key) => documentT(locale, `reports.${key}`);
   const bullets = [];
   const avg  = bundle?.summary?.avg;
   const att  = bundle?.attendance;
   const susp = bundle?.suspensions || [];
 
   if (avg != null) {
-    if (avg >= 14)     bullets.push("Desempenho excelente — manter a consistência e aprofundar os conteúdos.");
-    else if (avg >= 10) bullets.push("Progresso satisfatório — com revisão regular é possível melhorar significativamente.");
-    else               bullets.push("Reforço necessário — recomenda-se acompanhamento extra e estudo diário estruturado.");
+    if (avg >= 14)     bullets.push(t("feedbackExcellent"));
+    else if (avg >= 10) bullets.push(t("feedbackProgress"));
+    else               bullets.push(t("feedbackSupport"));
   }
 
   if (att?.total > 0) {
     const absRate  = Math.round((att.absent / att.total) * 100);
     const lateRate = Math.round((att.late   / att.total) * 100);
-    if (absRate <= 5)      bullets.push("Presença exemplar — a assiduidade contribui diretamente para o aproveitamento.");
-    else if (absRate <= 15) bullets.push("Reduzir as faltas — a continuidade letiva é determinante para a evolução.");
-    else                    bullets.push("Faltas elevadas — recomenda-se plano de recuperação e acompanhamento semanal.");
-    if (lateRate > 10)     bullets.push("Pontualidade — reduzir os atrasos melhora a concentração e o aproveitamento.");
+    if (absRate <= 5)      bullets.push(t("feedbackAttendanceExcellent"));
+    else if (absRate <= 15) bullets.push(t("feedbackAttendanceReduce"));
+    else                    bullets.push(t("feedbackAttendanceHigh"));
+    if (lateRate > 10)     bullets.push(t("feedbackPunctuality"));
   }
 
-  if (susp.length > 0) bullets.push("Comportamento — foco no cumprimento das regras escolares e no respeito mútuo.");
-  bullets.push("Sugestão prática: 20–30 minutos diários de revisão, com exercícios curtos e regulares.");
+  if (susp.length > 0) bullets.push(t("feedbackBehavior"));
+  bullets.push(t("feedbackPractice"));
   return { ok: true, mode: "heuristic", bullets };
 }
 
-async function generateGeminiFeedback(bundle) {
-  if (!GEMINI_API_KEY) return heuristicFeedback(bundle);
+async function generateGeminiFeedback(bundle, locale = "pt-PT") {
+  if (!GEMINI_API_KEY) return heuristicFeedback(bundle, locale);
   try {
     const compact = {
       student:    { name: bundle?.student?.ed_student_name, class: bundle?.student?.ed_class_title, year: bundle?.student?.ed_academic_year_title },
@@ -512,13 +518,13 @@ async function generateGeminiFeedback(bundle) {
       notes:      bundle?.notesBlock?.mode === "semester" ? (bundle.notesBlock.notes || []).slice(0, 25) : { q1: (bundle?.notesBlock?.quarters?.quarter_1 || []).slice(0, 20), q2: (bundle?.notesBlock?.quarters?.quarter_2 || []).slice(0, 20), q3: (bundle?.notesBlock?.quarters?.quarter_3 || []).slice(0, 20) },
       suspensions: (bundle?.suspensions || []).length,
     };
-    const prompt = `Gera feedback formal em PT (Portugal), 5–7 bullets, para encarregado de educação. Frases claras, respeitosas, com sugestões concretas. Não humilhes. DADOS:\n${JSON.stringify(compact, null, 2)}`;
+    const prompt = `Generate formal feedback in locale ${locale}, 5-7 bullets, for a parent or guardian. Keep it clear and respectful, with concrete suggestions. Never translate names or user-provided content. DATA:\n${JSON.stringify(compact, null, 2)}`;
     const r = await axios.post(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.55, topP: 0.9, maxOutputTokens: 350 } }, { headers: { "Content-Type": "application/json" }, timeout: 25000 });
     const text = r?.data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("\n") || "";
     const bullets = String(text).split("\n").map(l => l.replace(/^[-•\d\.\)\s]+/, "").trim()).filter(Boolean).slice(0, 10);
-    if (!bullets.length) return heuristicFeedback(bundle);
+    if (!bullets.length) return heuristicFeedback(bundle, locale);
     return { ok: true, mode: "gemini", bullets };
-  } catch { return heuristicFeedback(bundle); }
+  } catch { return heuristicFeedback(bundle, locale); }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -554,7 +560,9 @@ async function imageToDataUrl({ src, fallbackUrl }) {
 // ═══════════════════════════════════════════════════════════════════════════════
 //  HTML DO RELATÓRIO — DESIGN FORMAL / INSTITUCIONAL
 // ═══════════════════════════════════════════════════════════════════════════════
-async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) {
+async function buildReportHtml({ host, bundle, feedback, description, pdfUrl, locale = "pt-PT" }) {
+  const t = (key, params) => documentT(locale, `reports.${key}`, params);
+  const d = (key, params) => documentT(locale, `documents.${key}`, params);
   const inst = bundle.institute || {};
   const st   = bundle.student  || {};
   const att  = bundle.attendance || { total: 0, present: 0, absent: 0, late: 0 };
@@ -562,7 +570,7 @@ async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) 
   const logoSrc   = inst.ed_logo_urlcloudinary || inst.ed_institute_logo || "";
   const studentPhoto = await imageToDataUrl({ src: st.ed_student_picture, fallbackUrl: BRAND.avatarFallback });
 
-  const createdAt = fmtDT(bundle.generated_at);
+  const createdAt = fmtDT(bundle.generated_at, locale);
 
   // ── KPI de notas ────────────────────────────────────────────────────────────
   let notesSummary = { positive: 0, negative: 0, pending: 0, avg: bundle?.summary?.avg };
@@ -592,7 +600,7 @@ async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) 
   // ── Tabela de presenças ──────────────────────────────────────────────────────
   const attRows = (att.records || []).slice(0, 40).map(a => {
     const s = Number(a.ed_student_attd_status);
-    const badge = s === 1 ? pillOk("Presente") : s === 2 ? pillWarn("Atrasado") : pillFail("Ausente");
+    const badge = s === 1 ? pillOk(t("present")) : s === 2 ? pillWarn(t("late")) : pillFail(t("absent"));
     const hs = a.ed_timing_hour_start ?? "--"; const ms = a.ed_timing_minute_start ?? "--";
     const he = a.ed_timing_hour_end   ?? "--"; const me = a.ed_timing_minute_end   ?? "--";
     const dateFmt = a.ed_student_attd_date ? moment(a.ed_student_attd_date).format("DD/MM/YYYY") : "";
@@ -689,13 +697,13 @@ async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) 
       <div class="section-body">${body}</div>
     </div>`;
   }
-  function empty(cols) { return `<tr><td colspan="${cols}" class="empty-row">Sem registos.</td></tr>`; }
+  function empty(cols) { return `<tr><td colspan="${cols}" class="empty-row">${t("noRecords")}</td></tr>`; }
 
   const feedbackItems = (feedback?.bullets || []).slice(0, 10).map(b => `<li>${b}</li>`).join("");
   const descBlock = sTrim(description) ? `<div class="desc-block"><p>${String(description).replace(/\n/g, "<br/>")}</p></div>` : "";
 
   const pdfLinkBlock = pdfUrl
-    ? `<div class="pdf-link-block"><a href="${pdfUrl}" target="_blank">📄 Transferir PDF completo</a></div>`
+    ? `<div class="pdf-link-block"><a href="${pdfUrl}" target="_blank">📄 ${t("downloadPdf")}</a></div>`
     : "";
 
   const aiBadge = feedback?.mode === "gemini"
@@ -896,7 +904,7 @@ async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) 
   `;
 
   return `<!doctype html>
-<html lang="pt">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1012,14 +1020,14 @@ async function buildReportHtml({ host, bundle, feedback, description, pdfUrl }) 
      <tbody>${rfidRows || empty(3)}</tbody></table>`)}
 
   <!-- RECOMENDAÇÕES -->
-  ${section("Recomendações", feedback?.mode === "gemini" ? "Gerado com Inteligência Artificial" : "Gerado automaticamente pelo sistema",
-    `${pdfLinkBlock}<ul class="feedback-list">${feedbackItems || "<li>Sem recomendações.</li>"}</ul>
-     <div class="feedback-note">${feedback?.mode === "gemini" ? "Texto gerado por IA (Gemini). Validar com a coordenação pedagógica." : "Texto gerado automaticamente pelo Eduall."}</div>`)}
+  ${section(t("recommendations"), feedback?.mode === "gemini" ? t("generatedAi") : t("generatedAuto"),
+    `${pdfLinkBlock}<ul class="feedback-list">${feedbackItems || `<li>${t("noRecommendations")}</li>`}</ul>
+     <div class="feedback-note">${feedback?.mode === "gemini" ? t("aiDisclaimer") : t("autoDisclaimer")}</div>`)}
 
   <!-- RODAPÉ -->
   <div class="footer">
     <div class="footer-brand">Eduall &nbsp;·&nbsp; ${BRAND.website}</div>
-    <div>Relatório automático confidencial &nbsp;·&nbsp; ${moment().format("DD/MM/YYYY HH:mm")}</div>
+    <div>${t("automaticConfidential")} &nbsp;·&nbsp; ${createdAt}</div>
   </div>
 
 </div>
@@ -1212,6 +1220,12 @@ function createBackgroundRunner({ instanceId, batchSize = 4, lockSeconds = 90 })
     const institute_code = report.ed_auto_report_institute_code;
     const req = fakeReq(institute_code);
     const payload = safeJsonParse(report.ed_auto_report_payload, {}) || {};
+    const locale = recipientLocale({
+      locale: payload.locale || report.ed_auto_report_locale,
+      recipient: { locale: payload.recipient_locale },
+    });
+    const t = (key, params) => documentT(locale, `reports.${key}`, params);
+    const e = (key, params) => documentT(locale, `emails.${key}`, params);
     req.session.user.eduall_user_session_curentinstitute_type = payload.institute_type || 0;
 
     const handleFail = async (channel, to, err) => {
@@ -1234,12 +1248,12 @@ function createBackgroundRunner({ instanceId, batchSize = 4, lockSeconds = 90 })
       }
 
       // 2. feedback
-      const fb = await generateGeminiFeedback(bundle).catch(() => heuristicFeedback(bundle));
+      const fb = await generateGeminiFeedback(bundle, locale).catch(() => heuristicFeedback(bundle, locale));
 
       // 3. PDF
       let pdfUrl = ""; let pdfBuffer = null;
       try {
-        const html = await buildReportHtml({ host: payload.host || "", bundle, feedback: fb, description: report.ed_auto_report_description });
+        const html = await buildReportHtml({ host: payload.host || "", bundle, feedback: fb, description: report.ed_auto_report_description, locale });
         pdfBuffer = await renderPdfFromHtml(html);
         const up  = await uploadPdfToCloudinary(pdfBuffer, { institute_code, report_code: report.ed_auto_report_code, student_id: bundle?.student?.ed_student_id });
         pdfUrl = up.url || "";
@@ -1248,15 +1262,15 @@ function createBackgroundRunner({ instanceId, batchSize = 4, lockSeconds = 90 })
 
       // 4. Texto base (com link PDF se disponível)
       const baseText = [
-        `${BRAND.name} • Relatório`,
+        `${BRAND.name} • ${e("automaticReport")}`,
         bundle.student.ed_student_name,
-        `Média: ${bundle.summary.avg ?? "—"}`,
-        `Presenças: ${bundle.attendance.present}/${bundle.attendance.total}`,
-        `Emitido: ${moment().format("DD/MM/YYYY HH:mm")}`,
-        pdfUrl ? `PDF: ${pdfUrl}` : "",
+        `${t("average")}: ${bundle.summary.avg ?? "—"}`,
+        `${t("attendance")}: ${bundle.attendance.present}/${bundle.attendance.total}`,
+        `${t("issued")}: ${new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date())}`,
+        pdfUrl ? `${e("reportPdf")}: ${pdfUrl}` : "",
       ].filter(Boolean).join("\n");
 
-      const emailHtml = await buildReportHtml({ host: payload.host || "", bundle, feedback: fb, description: report.ed_auto_report_description, pdfUrl }).catch(() => "");
+      const emailHtml = await buildReportHtml({ host: payload.host || "", bundle, feedback: fb, description: report.ed_auto_report_description, pdfUrl, locale }).catch(() => "");
 
       let anyOk = false;
 
@@ -1272,7 +1286,7 @@ function createBackgroundRunner({ instanceId, batchSize = 4, lockSeconds = 90 })
       // Email
       if (Number(report.ed_auto_report_send_email) === 1 && report.ed_auto_report_email) {
         try {
-          await sendEmail({ to: report.ed_auto_report_email, subject: `${BRAND.name} • Relatório do aluno • ${bundle.student.ed_student_name || ""}`, html: emailHtml });
+          await sendEmail({ to: report.ed_auto_report_email, subject: e("automaticReportSubject", { brand: BRAND.name, student: bundle.student.ed_student_name || "" }), html: emailHtml });
           anyOk = true;
           await logSend(fakeRes, req, institute_code, report, "email", report.ed_auto_report_email, "ok", null, null, null, { pdfUrl }).catch(() => null);
         } catch (e) { await handleFail("email", report.ed_auto_report_email, e); }
@@ -1418,10 +1432,11 @@ function createRouter() {
       const download  = String(req.query.download || "0") === "1";
       const doUpload  = String(req.query.upload   || "0") === "1";
       const host      = computeHost(req);
+      const locale = recipientLocale({ recipient: req.session?.user, locale: req.query.locale });
 
       const bundle   = await buildStudentBundle(res, req, { student_id, institute_code, institute_type, semester });
-      const feedback = await generateGeminiFeedback(bundle);
-      const html     = await buildReportHtml({ host, bundle, feedback, description: req.query.description || "" });
+      const feedback = await generateGeminiFeedback(bundle, locale);
+      const html     = await buildReportHtml({ host, bundle, feedback, description: req.query.description || "", locale });
       const pdfBuf   = await renderPdfFromHtml(html);
 
       if (doUpload) {

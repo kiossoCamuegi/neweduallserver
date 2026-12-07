@@ -3,8 +3,7 @@
  * 
  * ✅ Fix Erro A001: Usa payment_method_code (não ID)
  * ✅ Fix Operador: Registado com ID do user
- * ✅ Logging: Colorido em roxo com detalhes
- * ✅ Logging de RESPOSTA: Agora loga a resposta completa da API
+ * ✅ Logging: metadados operacionais sem payloads ou dados pessoais
  * ✅ Crypto: Secure key management
  * ✅ Multi-país: AO, PT, CV, MZ
  * ✅ Retry: Fallback automático
@@ -26,6 +25,8 @@ const crypto = require("crypto");
 const fs = require("fs").promises;  // ← MUDANÇA CRÍTICA: .promises para async
 const path = require("path");       // ← ADICIONADO: para caminhos absolutos
 const ExecuteQuery = require("./ExecuteQuery");
+const { operationLog, safeLogText } = require("../utils/safeLogging");
+const { requireVendusCryptoConfiguration } = require("../config/vendorSecrets");
 
 // ════════════════════════════════════════════════════════════════════════════════
 // CORES PARA LOGGING
@@ -44,46 +45,37 @@ const ANSI = {
 };
  
 function logVendus(msg) {
-  console.log(`${ANSI.purple}🟣 [VENDUS] ${msg}${ANSI.reset}`);
+  console.log(`${ANSI.purple}🟣 [VENDUS] ${safeLogText(msg)}${ANSI.reset}`);
 }
  
 function logVendusError(msg) {
-  console.error(`${ANSI.red}🔴 [VENDUS ERROR] ${msg}${ANSI.reset}`);
+  console.error(`${ANSI.red}🔴 [VENDUS ERROR] ${safeLogText(msg)}${ANSI.reset}`);
 }
  
 function logVendusSuccess(msg) {
-  console.log(`${ANSI.green}✅ [VENDUS] ${msg}${ANSI.reset}`);
+  console.log(`${ANSI.green}✅ [VENDUS] ${safeLogText(msg)}${ANSI.reset}`);
 }
  
 function logVendusWarn(msg) {
-  console.warn(`${ANSI.yellow}⚠️  [VENDUS] ${msg}${ANSI.reset}`);
+  console.warn(`${ANSI.yellow}⚠️  [VENDUS] ${safeLogText(msg)}${ANSI.reset}`);
 }
  
 function logVendusDebug(msg) {
-  console.log(`${ANSI.cyan}🔹 [VENDUS DEBUG] ${msg}${ANSI.reset}`);
+  console.log(`${ANSI.cyan}🔹 [VENDUS DEBUG] ${safeLogText(msg)}${ANSI.reset}`);
 }
  
-function logPayload(label, obj) {
-  console.log(
-    `${ANSI.cyan}📦 [PAYLOAD] ${label}:${ANSI.reset}\n`,
-    JSON.stringify(obj, null, 2)
-  );
+function logPayload() {
+  console.log(`${ANSI.cyan}📦 [VENDUS] ${operationLog("request.prepared")}${ANSI.reset}`);
 }
  
 function logApiResponse(label, status, data) {
-  console.log(
-    `${ANSI.brightRed}🔌 [API RESPONSE] ${label} (${status}):${ANSI.reset}\n`,
-    JSON.stringify(data, null, 2)
-  );
+  void data;
+  console.log(`${ANSI.brightRed}🔌 [VENDUS] ${operationLog(label, { status })}${ANSI.reset}`);
 }
  
 // ════════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
 // ════════════════════════════════════════════════════════════════════════════════
-
-const DEFAULT_API_KEY = "f7195fc6fb249aa163e95fcd97d2f7b1";
-const DEFAULT_REGISTER_ID = 113682273;
-const DEFAULT_LEGACY_URL = "https://www.vendus.co.ao/ws/documents/";
 
 const COUNTRY_API_URLS = {
   AO: "https://www.vendus.co.ao/ws/v1.1",
@@ -174,88 +166,31 @@ async function runWithConcurrencyLimit(items, limit, workerFn) {
  * Chamada explicitamente em app.js durante startup
  */
 async function ensureCryptoEnvAsync() {
-  try {
-    if (process.env.CRYPTO_SECRET_KEY && process.env.CRYPTO_IV) {
-      logVendus(`Chaves cripto já carregadas no process.env`);
-      return;
-    }
-
-    const envPath = path.resolve(process.cwd(), ".env");
-
-    // ✅ ASYNC: Não bloqueia
-    let envContent = "";
-    try {
-      envContent = await fs.readFile(envPath, "utf8");
-    } catch (err) {
-      if (err.code !== "ENOENT") throw err;
-      logVendusWarn(`.env não encontrado em ${envPath}`);
-    }
-
-    // Parse das variáveis
-    const lines = envContent.split("\n");
-    for (const line of lines) {
-      if (!line.trim() || line.startsWith("#")) continue;
-      const [k, ...rest] = line.split("=");
-      const v = rest.join("=").trim();
-      if (k === "CRYPTO_SECRET_KEY" && v && !process.env.CRYPTO_SECRET_KEY)
-        process.env.CRYPTO_SECRET_KEY = v;
-      if (k === "CRYPTO_IV" && v && !process.env.CRYPTO_IV)
-        process.env.CRYPTO_IV = v;
-    }
-
-    if (process.env.CRYPTO_SECRET_KEY && process.env.CRYPTO_IV) {
-      logVendus(`Chaves cripto carregadas do .env em disco`);
-      return;
-    }
-
-    logVendusError(
-      "CRYPTO_SECRET_KEY e/ou CRYPTO_IV nao encontradas.\n" +
-      "  Serao geradas chaves NOVAS — todos os valores ja encriptados na BD ficarao ilegíveis!\n" +
-      "  Certifique-se que o dotenv.config() e chamado ANTES de qualquer require() no server.js"
-    );
-
-    if (!process.env.CRYPTO_SECRET_KEY)
-      process.env.CRYPTO_SECRET_KEY = crypto.randomBytes(32).toString("hex");
-    if (!process.env.CRYPTO_IV)
-      process.env.CRYPTO_IV = crypto.randomBytes(16).toString("hex");
-
-    // ✅ ASYNC: Não bloqueia
-    const linesToWrite = envContent.split("\n").filter(Boolean);
-    const hasKey = linesToWrite.some((l) => l.startsWith("CRYPTO_SECRET_KEY="));
-    const hasIv = linesToWrite.some((l) => l.startsWith("CRYPTO_IV="));
-    if (!hasKey) linesToWrite.push(`CRYPTO_SECRET_KEY=${process.env.CRYPTO_SECRET_KEY}`);
-    if (!hasIv) linesToWrite.push(`CRYPTO_IV=${process.env.CRYPTO_IV}`);
-    
-    await fs.writeFile(envPath, linesToWrite.join("\n") + "\n", "utf8");
-    logVendus(`Novas chaves cripto geradas e guardadas em .env`);
-  } catch (e) {
-    logVendusError(`Erro ao garantir chaves cripto: ${e.message}`);
-  }
+  validateCryptoKeys();
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
 
-(function validateCryptoKeys() {
-  const key = process.env.CRYPTO_SECRET_KEY;
-  const iv = process.env.CRYPTO_IV;
+function getCryptoConfigurationError() {
+  try {
+    requireVendusCryptoConfiguration();
+  } catch (error) {
+    return error;
+  }
+  return null;
+}
 
-  if (!key || Buffer.from(key, "hex").length !== 32) {
-    logVendusError(
-      "CRYPTO_SECRET_KEY invalida — deve ser 64 hex chars (32 bytes)"
-    );
-  }
-  if (!iv || Buffer.from(iv, "hex").length !== 16) {
-    logVendusError(
-      "CRYPTO_IV invalida — deve ser 32 hex chars (16 bytes)"
-    );
-  }
-})();
+function validateCryptoKeys() {
+  const error = getCryptoConfigurationError();
+  if (error) throw error;
+}
 
 // ════════════════════════════════════════════════════════════════════════════════
 // ENCRYPTION/DECRYPTION
 // ════════════════════════════════════════════════════════════════════════════════
 
 function encrypt(text) {
+  validateCryptoKeys();
   const key = Buffer.from(process.env.CRYPTO_SECRET_KEY, "hex");
   const iv = Buffer.from(process.env.CRYPTO_IV, "hex");
   const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
@@ -263,6 +198,7 @@ function encrypt(text) {
 }
 
 function decrypt(text) {
+  validateCryptoKeys();
   const key = Buffer.from(process.env.CRYPTO_SECRET_KEY, "hex");
   const iv = Buffer.from(process.env.CRYPTO_IV, "hex");
   const decipher = crypto.createDecipheriv("aes-256-cbc", key, iv);
@@ -366,15 +302,15 @@ async function getInstituteConfig(req) {
       );
     }
 
+    if (!apiKey) return null;
+
     return {
-      apiKey: apiKey || DEFAULT_API_KEY,
-      registerId: cfg.register_id || DEFAULT_REGISTER_ID,
+      apiKey,
+      registerId: cfg.register_id || null,
       baseUrl:
         cfg.api_base_url || COUNTRY_API_URLS[cfg.country] || COUNTRY_API_URLS.AO,
       legacyUrl:
-        cfg.legacy_api_url ||
-        COUNTRY_LEGACY_URLS[cfg.country] ||
-        DEFAULT_LEGACY_URL,
+        cfg.legacy_api_url || COUNTRY_LEGACY_URLS[cfg.country] || null,
       country: cfg.country || "AO",
       hasOwnKey: !!apiKey,
     };
@@ -417,7 +353,7 @@ async function getPaymentMethods(req) {
     );
 
     const config = await getInstituteConfig(req);
-    if (!config) {
+    if (!config || !config.apiKey || !config.registerId) {
       logVendusWarn("Config do instituto nao encontrada. Retornando array vazio.");
       return [];
     }
@@ -482,16 +418,14 @@ async function syncPaymentMethodsFromVendusAPI(req, instituteCode, config) {
 
         inserted.push({ vendus_id: vendusId, code, name });
       } catch (insertErr) {
-        logVendusWarn(`SYNC: Erro ao inserir método: ${insertErr.message}`);
+        logVendusWarn(operationLog("payment_methods.insert.failed", { status: "db_error" }));
       }
     }
 
     logVendus(`SYNC: ${inserted.length} método(s) inserido(s) na BD`);
     return inserted;
   } catch (err) {
-    logVendusError(
-      `SYNC: Falha ao buscar da Vendus API: ${err.message}`
-    );
+    logVendusError(operationLog("payment_methods.sync.failed", { status: err.response?.status || "network" }));
     if (err.response?.status === 401) {
       logVendusError("SYNC: Falha de autenticacao — verifica a chave de API!");
     }
@@ -545,7 +479,7 @@ function resolvePaymentMethod(paymentIndex, methods) {
         );
       });
       if (matched) {
-        logVendus(`Método matched: ${method.name} (vendus_id: ${method.vendus_id}, code: ${method.code})`);
+        logVendus(operationLog("payment_method.matched", { status: "ok" }));
         return method;
       }
     }
@@ -567,10 +501,10 @@ function resolvePaymentMethod(paymentIndex, methods) {
 // ════════════════════════════════════════════════════════════════════════════════
 
 async function postToApi(url, payload, apiKey) {
+  const startedAt = Date.now();
   try {
-    logPayload("PRE-ENVIO", payload);
-    
-    logVendusDebug(`POST ${url} com auth (apiKey: ${apiKey.substring(0, 8)}...)`);
+    logPayload();
+    logVendusDebug(operationLog("request.start", { operationId: "vendus.post" }));
     
     const { data } = await vendusHttpClient.post(url, payload, {
       auth: { username: apiKey, password: "" },
@@ -579,15 +513,15 @@ async function postToApi(url, payload, apiKey) {
     });
     
     // ✅ NOVO: LOG DA RESPOSTA COMPLETA DA API
-    logApiResponse("Resposta da API", 200, data);
+    logApiResponse("response.received", 200, data);
+    logVendusDebug(operationLog("request.complete", { status: 200, durationMs: Date.now() - startedAt }));
     
     return data;
   } catch (err) {
-    logVendusError(`Falha no envio POST para ${url}`);
     if (err.response) {
-      logApiResponse("ERRO DO SERVIDOR", err.response.status, err.response.data);
+      logApiResponse("request.failed", err.response.status, err.response.data);
     } else {
-      logVendusError(`Erro local: ${err.message}`);
+      logVendusError(operationLog("request.failed", { status: "network" , durationMs: Date.now() - startedAt }));
     }
     throw err;
   }
@@ -654,17 +588,17 @@ async function VENDUS_CreateInvoiceCodeAndDoc(
     logVendusError("Configuração do instituto não encontrada!");
     return {
       error: true,
-      status: 400,
-      detalhes: "Configuração do instituto não encontrada",
+      status: 503,
+      detalhes: "Configuração Vendus incompleta: api_key e register_id são obrigatórios",
     };
   }
  
-  const apiKey = config?.apiKey || DEFAULT_API_KEY;
-  const registerId = config?.registerId || DEFAULT_REGISTER_ID;
-  const legacyUrl = config?.legacyUrl || DEFAULT_LEGACY_URL;
-  const baseUrl = config?.baseUrl || COUNTRY_API_URLS.AO;
+  const apiKey = config.apiKey;
+  const registerId = config.registerId;
+  const legacyUrl = config.legacyUrl;
+  const baseUrl = config.baseUrl || COUNTRY_API_URLS.AO;
  
-  logVendusDebug(`API Key: ${apiKey.substring(0, 8)}...`);
+  logVendusDebug(operationLog("invoice.configured", { status: config?.hasOwnKey ? "own_key" : "default_key" }));
   logVendusDebug(`Register ID: ${registerId}`);
   logVendusDebug(`Base URL: ${baseUrl}`);
  
@@ -788,13 +722,12 @@ async function VENDUS_CreateInvoiceCodeAndDoc(
         warning: data?.id ? null : "Resposta da API tem campos undefined"
       };
     } catch (err1) {
-      logVendusWarn(
-        `API v1.1 falhou: ${err1.response?.data?.errors?.[0]?.message || err1.message}`
-      );
+      logVendusWarn(operationLog("invoice.v11.failed", { status: err1.response?.status || "network" }));
     }
  
     // ── TENTAR API LEGADA ────────────────────────────────────────────────
     try {
+      if (!legacyUrl) throw new Error("legacy_api_url não configurado");
       logVendus(`Tentando API legada (${legacyUrl})...`);
       const data = await postToApi(legacyUrl, payload, apiKey);
       
@@ -813,9 +746,7 @@ async function VENDUS_CreateInvoiceCodeAndDoc(
         warning: data?.id ? null : "Resposta da API tem campos undefined"
       };
     } catch (err2) {
-      logVendusError(
-        `API legada falhou: ${err2.response?.data?.errors?.[0]?.message || err2.message}`
-      );
+      logVendusError(operationLog("invoice.legacy.failed", { status: err2.response?.status || "network" }));
       return {
         error: true,
         status: err2.response?.status || 500,
@@ -824,51 +755,11 @@ async function VENDUS_CreateInvoiceCodeAndDoc(
     }
   }
  
-  // ── FALLBACK: Usar chave padrão ──────────────────────────────────────────
-  const fallbackPayload = {
-    ...payload,
-    register_id: DEFAULT_REGISTER_ID,
-    payments: [
-      {
-        id: selectedMethod?.vendus_id,
-        amount: parseFloat(totalAmount.toFixed(2)),
-      },
-    ],
+  return {
+    error: true,
+    status: 503,
+    detalhes: "Configuração Vendus incompleta: chave de API não disponível",
   };
- 
-  try {
-    logVendus(`Tentando fallback com chave padrão (${DEFAULT_LEGACY_URL})...`);
-    const data = await postToApi(
-      DEFAULT_LEGACY_URL,
-      fallbackPayload,
-      DEFAULT_API_KEY
-    );
-    
-    if (!data?.id || !data?.number) {
-      logVendusWarn(`Resposta incompleta, mas continuando...`);
-    }
- 
-    logVendusSuccess(`Documento criado via chave padrao: ${data?.number || "N/A"}`);
-    
-    return {
-      id: data?.id || null,
-      number: data?.number || null,
-      output: data?.output || (data?.id ? `${DEFAULT_LEGACY_URL}${data.id}.pdf` : null),
-      source: "legacy_default_key",
-      ownKey: false,
-      warning: data?.id ? null : "Resposta da API tem campos undefined"
-    };
-  } catch (err3) {
-    logVendusError(
-      `Todas as tentativas falharam: ${err3.response?.data?.errors?.[0]?.message || err3.message}`
-    );
-    logVendus("=".repeat(80));
-    return {
-      error: true,
-      status: err3.response?.status || 500,
-      detalhes: err3.response?.data || err3.message,
-    };
-  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════════
@@ -881,7 +772,9 @@ async function VENUDS_GetInvoicePdf(req, res) {
     return res.status(400).json({ msg: "ID do documento e obrigatorio" });
 
   const config = await getInstituteConfig(req);
-  const apiKey = config?.apiKey || DEFAULT_API_KEY;
+  if (!config?.apiKey)
+    return res.status(503).json({ msg: "Configuração Vendus incompleta: chave de API não disponível" });
+  const apiKey = config.apiKey;
   const baseUrl = config?.baseUrl || COUNTRY_API_URLS.AO;
 
   const attempts = [
@@ -892,16 +785,8 @@ async function VENUDS_GetInvoicePdf(req, res) {
       key: apiKey,
     },
     {
-      url: `https://www.vendus.co.ao/ws/v1.1/documents/${documentId}.pdf`,
-      key: DEFAULT_API_KEY,
-    },
-    {
       url: `https://www.vendus.co.ao/ws/v1/documents/${documentId}.pdf`,
       key: apiKey,
-    },
-    {
-      url: `https://www.vendus.co.ao/ws/v1/documents/${documentId}.pdf`,
-      key: DEFAULT_API_KEY,
     },
   ];
 
@@ -940,7 +825,9 @@ async function VENDUS_GetSAFTFile(req, res) {
     return res.status(400).json({ msg: "Ano e mes sao obrigatorios" });
 
   const config = await getInstituteConfig(req);
-  const apiKey = config?.apiKey || DEFAULT_API_KEY;
+  if (!config?.apiKey)
+    return res.status(503).json({ msg: "Configuração Vendus incompleta: chave de API não disponível" });
+  const apiKey = config.apiKey;
   const baseUrl = config?.baseUrl || COUNTRY_API_URLS.AO;
 
   try {
@@ -1034,7 +921,7 @@ async function handleSaveConfig(req, res) {
     await ensureTablesExist();
 
     const baseUrl = COUNTRY_API_URLS[country] || COUNTRY_API_URLS.AO;
-    const legacyUrl = COUNTRY_LEGACY_URLS[country] || DEFAULT_LEGACY_URL;
+    const legacyUrl = COUNTRY_LEGACY_URLS[country] || null;
     const apiKeyTrimmed = api_key?.trim() || "";
 
     const existing = await ExecuteQuery(
@@ -1234,9 +1121,9 @@ async function handleCreateInvoice(req, res) {
     if (_raw !== undefined) {
       const config = await getInstituteConfig(req);
 
-      if (!config)
-        return res.status(400).json({
-          msg: "Configuracao de faturacao nao encontrada. Configure a chave de API primeiro.",
+      if (!config?.apiKey || !config?.registerId)
+        return res.status(503).json({
+          msg: "Configuração Vendus incompleta: api_key e register_id são obrigatórios.",
         });
 
       const paymentMethods = await getPaymentMethods(req);
@@ -1253,6 +1140,7 @@ async function handleCreateInvoice(req, res) {
 
       if (config.hasOwnKey) {
         try {
+          if (!config.legacyUrl) throw new Error("legacy_api_url não configurado");
           const data = await postToApi(
             `${config.baseUrl}/documents/`,
             testPayload,
@@ -1260,7 +1148,7 @@ async function handleCreateInvoice(req, res) {
           );
 
 
-          console.log("sucess = ", data);
+          logVendusSuccess(operationLog("invoice.test.created", { status: 201 }));
 
 
           return res.status(201).json({
@@ -1271,7 +1159,7 @@ async function handleCreateInvoice(req, res) {
             ownKey: true,
           });
         } catch (e1) {
-          logVendusWarn(`TEST v1.1: ${e1.response?.data?.errors || e1.message}`);
+          logVendusWarn(operationLog("invoice.test.v11.failed", { status: e1.response?.status || "network" }));
         }
 
         try {
@@ -1296,36 +1184,9 @@ async function handleCreateInvoice(req, res) {
         }
       }
 
-      const fallbackTestPayload = {
-        ...testPayload,
-        register_id: DEFAULT_REGISTER_ID,
-        payments: [
-          {
-            id: defaultMethod?.vendus_id || 113682249,
-            amount: 1000,
-          },
-        ],
-      };
-
-      try {
-        const data = await postToApi(
-          DEFAULT_LEGACY_URL,
-          fallbackTestPayload,
-          DEFAULT_API_KEY
-        );
-        return res.status(201).json({
-          id: data?.id || null,
-          number: data?.number || null,
-          output: data?.output || (data?.id ? `${DEFAULT_LEGACY_URL}${data.id}.pdf` : null),
-          source: "test_default",
-          ownKey: false,
-        });
-      } catch (e3) {
-        return res.status(e3.response?.status || 500).json({
-          msg: "Erro ao gerar fatura de teste.",
-          detalhes: e3.response?.data || e3.message,
-        });
-      }
+      return res.status(503).json({
+        msg: "Configuração Vendus incompleta: chave de API não disponível.",
+      });
     }
 
     if (!cliente || !itens)
@@ -1425,7 +1286,7 @@ async function getOperatorNames(operatorIds) {
 
 async function fetchSingleVendusInvoice(id, { baseUrl, apiKey }) {
   try {
-    logVendusDebug(`A buscar fatura ${id}...`);
+    logVendusDebug(operationLog("invoice.fetch.start"));
 
     const { data } = await vendusHttpClient.get(`${baseUrl}/documents/${id}`, {
       auth: { username: apiKey, password: "" },
@@ -1443,7 +1304,7 @@ async function fetchSingleVendusInvoice(id, { baseUrl, apiKey }) {
     // ✅ operatorId pode vir de múltiplas fontes
     const operatorId = doc.operatorId || doc.operator_id || doc.createdBy || null;
 
-    logVendusSuccess(`Fatura ${id} obtida com sucesso`);
+    logVendusSuccess(operationLog("invoice.fetch.complete", { status: "ok" }));
 
     return {
       id: doc.id,
@@ -1480,9 +1341,7 @@ async function fetchSingleVendusInvoice(id, { baseUrl, apiKey }) {
       output_pdf: doc.output || `${baseUrl}/documents/${doc.id}.pdf`,
     };
   } catch (err) {
-    logVendusError(
-      `Erro ao buscar fatura ${id}: ${err.response?.data?.errors?.[0]?.message || err.message}`
-    );
+    logVendusError(operationLog("invoice.fetch.failed", { status: err.response?.status || "network" }));
     return {
       id,
       error: true,
@@ -1524,7 +1383,14 @@ async function VENDUS_GetInvoicesByIds(req, invoiceIds) {
   }
 
   const config = await getInstituteConfig(req);
-  const apiKey = config?.apiKey || DEFAULT_API_KEY;
+  if (!config?.apiKey)
+    return invoiceIds.map((id) => ({
+      id,
+      error: true,
+      status: 503,
+      detalhes: "Configuração Vendus incompleta: chave de API não disponível",
+    }));
+  const apiKey = config.apiKey;
   const baseUrl = config?.baseUrl || COUNTRY_API_URLS.AO;
 
   // ⚡ Deduplica os IDs — se o mesmo ID aparecer repetido no lote, só é

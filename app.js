@@ -4,21 +4,36 @@
  const path = require("path");
  const fs   = require("fs");
  const crypto = require("crypto");
-const dbConfig = require("./config/DatabaseCredentials");
- 
+ const { escapeHtml, redactSensitive, requireDebugToken, safeLogText } = require("./utils/safeLogging");
  const BOOT_ERRORS = [];
  const BOOT_START  = Date.now();
+ let MIGRATION_BOOT = {
+   status: "not-started",
+   mode: process.env.APP_MODE || "online",
+   degraded: false,
+ };
  
- // Servidor de emergência na porta do Passenger
- const EMERGENCY_PORT = Number(process.env.PORT || 7500);
- 
- const emergencyServer = http.createServer((req, res) => {
+let emergencyServer = null;
+let assetRuntime = null;
+function createEmergencyHandler(req, res) {
+   if (req.url === "/health") {
+     const fatal = MIGRATION_BOOT.failureMode === "fail" && MIGRATION_BOOT.degraded;
+     res.writeHead(fatal ? 503 : 200, { "Content-Type": "application/json; charset=utf-8" });
+     res.end(JSON.stringify({
+       ok: !fatal,
+       status: fatal ? "failed" : "starting",
+       mode: process.env.APP_MODE || "online",
+       databaseMigrations: MIGRATION_BOOT,
+     }));
+     return;
+   }
+
    // Resposta mínima enquanto a app carrega — será substituída pela app express em breves segundos
    const uptime = ((Date.now() - BOOT_START) / 1000).toFixed(1);
    const errCount = BOOT_ERRORS.length;
    const errColor = errCount > 0 ? "#ff5555" : "#4caf50";
    const errList  = errCount > 0
-     ? BOOT_ERRORS.map(e => `<li style="color:#f55;margin:4px 0"><strong>${e.label}</strong>: ${e.error}</li>`).join("")
+     ? BOOT_ERRORS.map(e => `<li style="color:#f55;margin:4px 0"><strong>${escapeHtml(e.label)}</strong>: ${escapeHtml(safeLogText(e.error))}</li>`).join("")
      : "<li style='color:#4caf50'>Sem erros — a carregar módulos...</li>";
    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
    res.end(`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="refresh" content="3">
@@ -29,13 +44,40 @@ const dbConfig = require("./config/DatabaseCredentials");
  <p>Erros: <span style="color:${errColor};font-weight:bold">${errCount}</span></p>
  <ul style="margin-top:8px;padding-left:20px">${errList}</ul>
  </body></html>`);
- });
- 
- emergencyServer.listen(EMERGENCY_PORT, () => {
-   console.log(`[BOOT] Servidor de emergência na porta ${EMERGENCY_PORT}`);
-   // Agora carrega o resto da app de forma segura
-   loadFullApp();
- });
+ }
+
+function startServer({ host = "0.0.0.0", port = Number(process.env.PORT || 7500), dataDir, mode, bootToken, assetRuntime: suppliedAssetRuntime } = {}) {
+   if (emergencyServer) return Promise.resolve(emergencyServer);
+   if (mode) process.env.APP_MODE = mode;
+   if (dataDir) process.env.APP_DATA_DIR = path.resolve(dataDir);
+   if (bootToken) process.env.DESKTOP_BOOT_TOKEN = bootToken;
+   if (suppliedAssetRuntime) assetRuntime = suppliedAssetRuntime;
+
+   emergencyServer = http.createServer(createEmergencyHandler);
+   return new Promise((resolve, reject) => {
+     emergencyServer.once("error", reject);
+     emergencyServer.listen(port, host, () => {
+       console.log(`[BOOT] Servidor de emergência em ${host}:${port}`);
+       emergencyServer.removeListener("error", reject);
+       try {
+         loadFullApp().catch((error) => {
+           BOOT_ERRORS.push({ label: "loadFullApp async boundary", error: error.message, stack: error.stack });
+           console.error("[BOOT ERR] loadFullApp:", error.message);
+           if (error.fatalMigration) {
+             emergencyServer.close(() => {
+               process.exitCode = 1;
+               console.error("[BOOT FATAL] Database migrations failed in fail mode.");
+             });
+           }
+         });
+       } catch (error) {
+         BOOT_ERRORS.push({ label: "loadFullApp boundary", error: error.message, stack: error.stack });
+         console.error("[BOOT ERR] loadFullApp:", error.message);
+       }
+       resolve(emergencyServer);
+     });
+   });
+}
  
  // ================== Carregamento seguro da app completa ==================
  function safeRequire(modulePath, label) {
@@ -48,7 +90,7 @@ const dbConfig = require("./config/DatabaseCredentials");
    }
  }
  
- function loadFullApp() {
+ async function loadFullApp() {
    // -- Dependências npm (cada uma isolada) --
    const express         = safeRequire("express",               "express");
    const cookieParser    = safeRequire("cookie-parser",         "cookie-parser");
@@ -81,7 +123,29 @@ const dbConfig = require("./config/DatabaseCredentials");
        } else {
          console.log("[BOOT] .env carregado — vars:", Object.keys(result.parsed || {}).length);
        }
+
      } catch(e) { BOOT_ERRORS.push({ label: "dotenv.config", error: e.message }); }
+   }
+   const dbConfig = safeRequire("./config/DatabaseCredentials", "config/DatabaseCredentials");
+   if (process.env.APP_MODE === "desktop" && !dbConfig) {
+     const healthApp = express();
+      if (assetRuntime) {
+        healthApp.use((req, res, next) => req.path.startsWith("/_assets/") ? assetRuntime.handleDelivery(req, res) : next());
+      }
+     healthApp.get("/health", (_req, res) => {
+       res.status(200).json({
+         ok: true,
+         mode: "desktop",
+         dataDirConfigured: Boolean(process.env.APP_DATA_DIR),
+         bootErrors: BOOT_ERRORS.length,
+         databaseMigrations: MIGRATION_BOOT,
+         degraded: true,
+       });
+     });
+     emergencyServer.removeAllListeners("request");
+     emergencyServer.on("request", healthApp);
+     console.warn("[BOOT] Desktop sem DB online: apenas /health disponível nesta sessão.");
+     return;
    }
  
    const cloudinary = cloudinaryPkg?.v2 ?? null;
@@ -100,6 +164,15 @@ const dbConfig = require("./config/DatabaseCredentials");
      || crypto.randomBytes(48).toString("hex");
  
    const app = express();
+   app.get("/health", (_req, res) => {
+     res.status(200).json({
+       ok: true,
+       mode: process.env.APP_MODE || "online",
+       dataDirConfigured: Boolean(process.env.APP_DATA_DIR),
+       bootErrors: BOOT_ERRORS.length,
+       databaseMigrations: MIGRATION_BOOT,
+     });
+   });
    app.set(
      "trust proxy",
      ["1", "true", "yes"].includes(String(process.env.TRUST_PROXY || "").toLowerCase()) ? 1 : false
@@ -109,9 +182,28 @@ const dbConfig = require("./config/DatabaseCredentials");
      res.setHeader("X-Request-Id", req.requestId);
      next();
    });
+   const localizeResponses = safeRequire(
+     "./middleware/localizeResponses",
+     "middleware/localizeResponses"
+   );
+   if (localizeResponses) app.use(localizeResponses);
  
    // Segurança / perf
-   if (helmet)      { try { app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: "cross-origin" } })); } catch(e) { BOOT_ERRORS.push({ label:"helmet", error: e.message }); } }
+   if (helmet)      { try { app.use(helmet({
+     contentSecurityPolicy: {
+       directives: {
+         defaultSrc: ["'self'"],
+         baseUri: ["'self'"],
+         objectSrc: ["'none'"],
+         frameAncestors: ["'none'"],
+         scriptSrc: ["'self'", "'unsafe-inline'", "https:"],
+         styleSrc: ["'self'", "'unsafe-inline'", "https:"],
+         imgSrc: ["'self'", "data:", "blob:", "https:"],
+         connectSrc: ["'self'", "http:", "https:", "ws:", "wss:"],
+       },
+     },
+     crossOriginResourcePolicy: { policy: "cross-origin" },
+   })); } catch(e) { BOOT_ERRORS.push({ label:"helmet", error: e.message }); } }
    if (compression) { try { app.use(compression()); } catch(e) { BOOT_ERRORS.push({ label:"compression", error: e.message }); } }
    if (morgan)      { try {
      morgan.token("request_id", (req) => req.requestId || "-");
@@ -124,6 +216,20 @@ const dbConfig = require("./config/DatabaseCredentials");
  
    app.use(express.json({ limit: "500mb" }));
    app.use(express.urlencoded({ extended: true }));
+   if (process.env.APP_MODE === "desktop" && assetRuntime) {
+     app.use((req, _res, next) => {
+       if (["POST", "PUT", "PATCH"].includes(req.method) && req.body) req.body = assetRuntime.reverse(req.body);
+       next();
+     });
+     app.use((req, res, next) => req.path.startsWith("/_assets/")
+       ? assetRuntime.handleDelivery(req, res)
+       : next());
+     app.use((_req, res, next) => {
+       const json = res.json.bind(res);
+       res.json = (body) => json(assetRuntime.rewrite(body));
+       next();
+     });
+   }
  
    // CORS
    if (cors) {
@@ -142,7 +248,7 @@ const dbConfig = require("./config/DatabaseCredentials");
  
    // MySQL pool
    let pool = null, promisePool = null;
-   if (mysql2) {
+   if (mysql2 && dbConfig) {
      try {
        pool = mysql2.createPool({
          ...dbConfig,
@@ -159,6 +265,58 @@ const dbConfig = require("./config/DatabaseCredentials");
        const checkDevEnvironment = safeRequire("./config/checkDevEnvironment", "config/checkDevEnvironment");
        if (checkDevEnvironment) checkDevEnvironment(promisePool);
      } catch(e) { BOOT_ERRORS.push({ label:"mysql2 pool", error: e.message }); }
+   }
+
+   const migrationsModule = safeRequire(
+     "./services/databaseMigrationBootstrap",
+     "services/databaseMigrationBootstrap"
+   );
+   const autoMigrate = !["0", "false", "no"].includes(
+     String(process.env.DB_AUTO_MIGRATE ?? "true").toLowerCase()
+   );
+   const offlineMode = String(process.env.APP_MODE || "").toLowerCase() === "offline";
+   if (!promisePool || !dbConfig || offlineMode || !autoMigrate) {
+     MIGRATION_BOOT = {
+     status: "skipped",
+     reason: offlineMode ? "offline-mode" : (!autoMigrate ? "disabled" : "database-unavailable"),
+     degraded: false,
+     };
+   } else if (migrationsModule) {
+     let migrationConnection = null;
+     try {
+     migrationConnection = await promisePool.getConnection();
+     const result = await migrationsModule.runMigrationBootstrap({ connection: migrationConnection });
+     MIGRATION_BOOT = {
+       status: "ready",
+       degraded: false,
+       durationMs: result.durationMs,
+       applied: result.migrations.filter((item) => item.status === "applied").length,
+       pending: 0,
+       universityStatus: "ready",
+     };
+     } catch (error) {
+     const privilegeError = migrationsModule.isPrivilegeError(error);
+     const failureMode = String(process.env.DB_MIGRATION_ON_ERROR || "degrade").toLowerCase();
+     MIGRATION_BOOT = {
+       status: privilegeError ? "insufficient-privileges" : "failed",
+       degraded: true,
+       failureMode,
+       code: error.code || null,
+       message: safeLogText(error.message),
+     };
+     BOOT_ERRORS.push({ label: "database migrations", error: MIGRATION_BOOT.message, privilegeError });
+     console.error(
+       `[BOOT][DB MIGRATIONS] degraded status=${MIGRATION_BOOT.status} ` +
+       `code=${MIGRATION_BOOT.code || "none"}`
+     );
+     if (failureMode === "fail") {
+       const migrationError = new Error(`Database migration failed (${MIGRATION_BOOT.status}).`);
+       migrationError.fatalMigration = true;
+       throw migrationError;
+     }
+     } finally {
+     migrationConnection?.release();
+     }
    }
  
    async function queryWithRetry(sql, params = [], { retries = 2 } = {}) {
@@ -286,6 +444,12 @@ const dbConfig = require("./config/DatabaseCredentials");
        maxAge: "30d",
      })
    );
+   const routeAccess = safeRequire("./auth/routeAccess", "auth/routeAccess");
+   if (routeAccess && VerifyToken) {
+     app.use(routeAccess.enforceRouteAuthentication(VerifyToken));
+   } else {
+     throw new Error("Universal route authorization unavailable");
+   }
    const tenantBrandingRouter = safeRequire("./Controllers/TenantBranding", "Controllers/TenantBranding");
    const RequireTenantMembership = safeRequire("./middleware/RequireTenantMembership", "middleware/RequireTenantMembership");
    if (tenantBrandingRouter && VerifyToken && RequireTenantMembership) {
@@ -295,6 +459,12 @@ const dbConfig = require("./config/DatabaseCredentials");
        RequireTenantMembership,
        tenantBrandingRouter
      );
+   }
+
+   const phase3SyncRouter = safeRequire("./sync/router", "sync/router");
+   if (phase3SyncRouter) {
+     app.use("/sync", phase3SyncRouter);
+     console.log("[BOOT] /sync montado");
    }
  
    // Cloudinary
@@ -344,14 +514,22 @@ const dbConfig = require("./config/DatabaseCredentials");
    app.get("/health", async (_req, res) => {
      try {
        if (promisePool) await promisePool.query("SELECT 1");
-       res.json({ ok: true, db: Boolean(promisePool), uptime: process.uptime(), bootErrors: BOOT_ERRORS.length });
+       res.json({
+         ok: true,
+         db: Boolean(promisePool),
+         uptime: process.uptime(),
+         bootErrors: BOOT_ERRORS.length,
+         databaseMigrations: MIGRATION_BOOT,
+       });
      } catch(e) {
        res.status(500).json({ ok: false, db: false, error: e.message, bootErrors: BOOT_ERRORS.length });
      }
    });
  
-   app.get("/admin/logs", (req, res) => {
-     if (!process.env.DEBUG_TOKEN || req.query.token !== process.env.DEBUG_TOKEN) return res.status(403).send("Forbidden");
+   app.get("/admin/logs", requireDebugToken, (req, res) => {
+     res.set("Cache-Control", "no-store");
+     res.set("X-Content-Type-Options", "nosniff");
+     res.set("Referrer-Policy", "no-referrer");
      const logPath = path.join(__dirname, "logs", "app.log");
      const content = fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "Sem logs.";
      const lines = content.trim().split("\n").slice(-200);
@@ -360,9 +538,10 @@ const dbConfig = require("./config/DatabaseCredentials");
      </style><meta http-equiv="refresh" content="10"></head><body>
      <h3 style="color:#fff">App Log — últimas 200 linhas</h3>
      <pre>${lines.map(l => {
-       if (l.includes("ERROR")||l.includes("UNCAUGHT")) return `<span class="error">${l}</span>`;
-       if (l.includes("WARN")) return `<span class="warn">${l}</span>`;
-       return `<span class="info">${l}</span>`;
+       const safe = escapeHtml(safeLogText(redactSensitive(l)));
+       if (l.includes("ERROR")||l.includes("UNCAUGHT")) return `<span class="error">${safe}</span>`;
+       if (l.includes("WARN")) return `<span class="warn">${safe}</span>`;
+       return `<span class="info">${safe}</span>`;
      }).join("\n")}</pre></body></html>`);
    });
  
@@ -392,6 +571,20 @@ const dbConfig = require("./config/DatabaseCredentials");
        console.log("[BOOT] /api/hr montado");
      } catch(e) {
        BOOT_ERRORS.push({ label: "/api/hr mount", error: e.message, stack: e.stack });
+     }
+
+   }
+
+   // O módulo universitário é independente do workspace de RH; uma falha num
+   // módulo não pode remover as rotas académicas no arranque.
+   safeRequire("./university/projects/register", "university/projects/register");
+   const universityRouter = safeRequire("./routes/University", "routes/University");
+   if (universityRouter) {
+     try {
+       app.use("/api/university", universityRouter);
+       console.log("[BOOT] /api/university montado");
+     } catch(e) {
+       BOOT_ERRORS.push({ label: "/api/university mount", error: e.message, stack: e.stack });
      }
    }
  
@@ -444,7 +637,7 @@ const dbConfig = require("./config/DatabaseCredentials");
  <tbody>${rows}</tbody></table>
  <div class="links">
    <a href="/health">/health</a>
-   ${!isProduction && process.env.DEBUG_TOKEN ? `<a href="/admin/logs?token=${process.env.DEBUG_TOKEN}">/admin/logs</a>
+   ${!isProduction && process.env.DEBUG_TOKEN ? `<a href="/admin/logs">/admin/logs</a>
    <a href="/debug/routes?token=${process.env.DEBUG_TOKEN}">/debug/routes</a>` : ""}
  </div>
  </body></html>`);
@@ -588,4 +781,11 @@ const dbConfig = require("./config/DatabaseCredentials");
    BOOT_ERRORS.push({ label: "unhandledRejection (runtime)", error: msg, stack: reason?.stack || "" });
  });
  
- module.exports = {};
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error("[BOOT FATAL]", err);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { startServer };

@@ -295,7 +295,7 @@ const CheckBordereauStatus = async (req, res) => {
 
     return res.status(200).json(result);
   } catch (err) {
-    console.error("CheckBordereauStatus error:", err);
+    console.error("[FeePayment] operation=bordereau.status status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 };
@@ -332,7 +332,7 @@ const SetBordereauOriginalValue = async (req, res) => {
 
     return res.status(200).json({ success: true, bordereauNumber, originalValue: val });
   } catch (err) {
-    console.error("SetBordereauOriginalValue error:", err);
+    console.error("[FeePayment] operation=bordereau.value status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 }; 
@@ -418,7 +418,7 @@ const GetBordereauDetail = async (req, res) => {
 
     return res.status(200).json(result);
   } catch (err) {
-    console.error("GetBordereauDetail error:", err);
+    console.error("[FeePayment] operation=bordereau.detail status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 };
@@ -1202,7 +1202,7 @@ const RegisterFeepayment = async (req, res) => {
 
   } catch (err) {
     try { await ExecuteQuery(res, "ROLLBACK", [], false); } catch {}
-    console.error("RegisterFeepayment error:", err);
+    console.error("[FeePayment] operation=payment.register status=failed");
     return res.status(500).json({ success: false, msg: "Erro no processamento.", error: String(err?.message || err) });
   }
 };
@@ -1346,7 +1346,7 @@ const GetSingleStudentFees = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error("ERRO GetSingleStudentFees:", error);
+    console.error("[FeePayment] operation=student.fees status=failed");
     res.status(500).json({ success: false, message: "Falha ao buscar taxas do estudante!", error: error.message });
   }
 };
@@ -1381,7 +1381,7 @@ const FeePaymentDelete = async (req, res) => {
       [ID, institute], true, { db: "eduall_fees_payments", type: "select", data: req }
     );
 
-    console.log(payment)
+    console.log("[FeePaymentDelete] operation=payment.lookup status=complete");
 
     if (!payment) {
       await ExecuteQuery(res, "ROLLBACK", [], false);
@@ -1436,7 +1436,7 @@ const FeePaymentDelete = async (req, res) => {
     });
   } catch (error) {
     try { await ExecuteQuery(res, "ROLLBACK", [], false); } catch {}
-    console.error("Erro ao deletar pagamento:", error);
+    console.error("[FeePayment] operation=payment.delete status=failed");
     res.status(500).json({ success: false, message: "Falha ao deletar o pagamento!", error: error.message || error });
   }
 };
@@ -1568,7 +1568,7 @@ const GetSingleStudentPaymentStatus = async (req, res) => {
 
     return res.status(200).json(result);
   } catch (error) {
-    console.error("ERRO em GetSingleStudentPaymentStatus:", error);
+    console.error("[FeePayment] operation=student.status status=failed");
     return res.status(500).json({ success: false, message: "Erro ao carregar estado de pagamento do aluno!", error: error.message || error });
   }
 };
@@ -1654,7 +1654,7 @@ const GetSingleStudentPaymentStatusByRFID = async (req, res) => {
 
     return res.status(200).json(result);
   } catch (error) {
-    console.error("ERRO em GetSingleStudentPaymentStatusByRFID:", error);
+    console.error("[FeePayment] operation=student.rfid_status status=failed");
     return res.status(500).json({ success: false, message: "Erro ao carregar estado de pagamento do aluno (RFID)!", error: error.message || error });
   }
 };
@@ -1718,7 +1718,7 @@ const GetAllClassesPaymentsStatus = async (req, res) => {
 
     res.status(200).json(finalResult);
   } catch (error) {
-    console.error("ERRO:", error);
+    console.error("[FeePayment] operation=class.status status=failed");
     res.status(500).json({ success: false, message: "Erro ao carregar pagamentos das turmas!", error: error.message });
   }
 };
@@ -1903,7 +1903,7 @@ const GetClassPaymentsStatusById = async (req, res) => {
 
     res.status(200).json(finalResult);
   } catch (error) {
-    console.error("ERRO:", error);
+    console.error("[FeePayment] operation=class.detail status=failed");
     res.status(500).json({ success: false, message: "Erro ao carregar pagamentos da turma!", error: error.message });
   }
 };
@@ -2066,7 +2066,7 @@ const ImportSinglePayment = async (req, res) => {
     if (err.code === "DUPLICATE_MONTH")   return res.status(409).json({ success: false, code: err.code, msg: err.message, existingPaymentId: err.existingPaymentId });
     if (["MISSING_FIELDS","INVALID_PRICE","INVALID_MONTH"].includes(err.code))
       return res.status(400).json({ success: false, code: err.code, msg: err.message });
-    console.error("ImportSinglePayment error:", err);
+    console.error("[FeePayment] operation=payment.import status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 };
@@ -2323,7 +2323,7 @@ const ImportBatchPayments = async (req, res) => {
     });
  
   } catch (err) {
-    console.error("ImportBatchPayments error:", err);
+    console.error("[FeePayment] operation=payment.batch_import status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 };
@@ -2465,7 +2465,7 @@ const DeleteImportedPayments = async (req, res) => {
     });
  
   } catch (err) {
-    console.error("DeleteImportedPayments error:", err);
+    console.error("[FeePayment] operation=payment.batch_delete status=failed");
     return res.status(500).json({ success: false, msg: err.message });
   }
 };

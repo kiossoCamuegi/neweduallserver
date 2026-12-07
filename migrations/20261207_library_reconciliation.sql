@@ -1,0 +1,8 @@
+-- Library schema reconciliation is owned by
+-- server/university/schema/catalog.js (versioned runtime steps 6-14).
+-- Keeping a second CREATE TABLE here caused two contradictory definitions for
+-- eduall_library_bookcases. Apply it with:
+--   npm run university:schema
+--
+-- This marker intentionally executes no DDL. Legacy circulation remains
+-- readable; new writes use loans/reservations/exemplares.

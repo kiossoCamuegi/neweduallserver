@@ -2,6 +2,7 @@
 
 const { DATABASE } = require("../config/Database");
 const { permissionActionAllowed } = require("../auth/accessPermissions");
+const { deny } = require("../auth/authorize");
 
 const PERMISSION_RULES = Object.freeze({
   "branding.manage": (access) => {
@@ -28,11 +29,12 @@ function RequirePermission(permission) {
       const userId = Number(req.user?.cr_usercode || req.session?.user?.eduall_user_session_ID);
       const instituteCode = req.tenant?.instituteCode;
       if (!userId || !instituteCode) {
-        return res.status(403).json({
-          success: false,
-          error: { code: "TENANT_PERMISSION_DENIED", params: { permission } },
-          msg: "Não tem permissão para esta operação.",
-        });
+        return deny(
+          req,
+          res,
+          { module: permission, action: "access" },
+          "PERMISSION_CONTEXT_MISSING"
+        );
       }
 
       const [rows] = await DATABASE.query(
@@ -50,11 +52,12 @@ function RequirePermission(permission) {
       );
 
       if (!rows[0] || !rule(rows[0])) {
-        return res.status(403).json({
-          success: false,
-          error: { code: "TENANT_PERMISSION_DENIED", params: { permission } },
-          msg: "Não tem permissão para esta operação.",
-        });
+        return deny(
+          req,
+          res,
+          { module: permission, action: "access" },
+          "EXPLICIT_PERMISSION_DENIED"
+        );
       }
       req.permissionContext = rows[0];
       return next();

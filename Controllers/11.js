@@ -11,6 +11,7 @@ const { CheckExistentEmail, getSingleUserData, GetUserAccounAccess, getUsers, Lo
      UpdateUserAccountWhileLoggedin,
      ResetUserPasswordWhileLoggedin} = require("../Controllers/Users");
 const VerifyToken  = require("../middleware/VerifyToken");
+const RequireHigherEducationInstitution = require("../middleware/RequireHigherEducationInstitution");
 const { clearLastAdminTenant } = require("../auth/adminTenantCookie");
 const { ClassDelete, ClassUpdate, GetClass, GetSingleClass, RegisterClass, GetClassInformation } = require("../Controllers/Class");
 const { CourseDelete, CourseUpdate, GetCourse, GetsingleCourse, RegisterCourse } = require("../Controllers/Courses");
@@ -722,11 +723,11 @@ router.get("/eduallgetsingeralbums/", VerifyToken, cacheMiddleware(CacheLimitTim
 
 // ===== FACULDADES =====
 
-router.get("/eduallgetfaculties/get/", VerifyToken, cacheMiddleware(CacheLimitTime_one), GetFaculties);
-router.get("/eduallgetsinglefaculty/get/:ID", VerifyToken, cacheMiddleware(CacheLimitTime_two), GetSingleFaculty);
-router.post("/eduallregisterfaculty/post/", VerifyToken, RegisterFaculty);
-router.put("/eduallfacultydelete/delete/:ID", VerifyToken, FacultyDelete);
-router.put("/eduallfacultyupdate/update/:ID", VerifyToken, FacultyUpdate);
+router.get("/eduallgetfaculties/get/", VerifyToken, RequireHigherEducationInstitution(), cacheMiddleware(CacheLimitTime_one), GetFaculties);
+router.get("/eduallgetsinglefaculty/get/:ID", VerifyToken, RequireHigherEducationInstitution(), cacheMiddleware(CacheLimitTime_two), GetSingleFaculty);
+router.post("/eduallregisterfaculty/post/", VerifyToken, RequireHigherEducationInstitution(), RegisterFaculty);
+router.put("/eduallfacultydelete/delete/:ID", VerifyToken, RequireHigherEducationInstitution(), FacultyDelete);
+router.put("/eduallfacultyupdate/update/:ID", VerifyToken, RequireHigherEducationInstitution(), FacultyUpdate);
 
 
 // ===== INSTITUTOS =====

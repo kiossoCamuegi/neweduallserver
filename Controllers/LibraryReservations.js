@@ -49,7 +49,7 @@ const GetMyReservations = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar suas reservas', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_LIST_FAILED', message: 'Não foi possível buscar as suas reservas.' });
   }
 };
 
@@ -65,6 +65,7 @@ const GetReservations = async (req, res) => {
       user_id,
       date_from,
       date_to,
+      year,
       limit  = 100,
       offset = 0,
     } = req.query;
@@ -89,6 +90,7 @@ const GetReservations = async (req, res) => {
     if (user_id)   { where += ' AND r.ed_reservation_user_id = ?';            PARAMS.push(user_id);   }
     if (date_from) { where += ' AND r.ed_reservation_date >= ?';              PARAMS.push(date_from); }
     if (date_to)   { where += ' AND r.ed_reservation_date <= ?';              PARAMS.push(`${date_to} 23:59:59`); }
+    if (year && /^\d{4}$/.test(String(year))) { where += ' AND YEAR(r.ed_reservation_date) = ?'; PARAMS.push(Number(year)); }
 
     PARAMS.push(Number(limit), Number(offset));
 
@@ -121,7 +123,7 @@ const GetReservations = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar reservas', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_LIST_FAILED', message: 'Não foi possível buscar reservas.' });
   }
 };
 
@@ -164,7 +166,7 @@ const GetReservationsKpis = async (req, res) => {
 
     res.status(200).json(rows[0] ?? {});
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar indicadores', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_KPI_FAILED', message: 'Não foi possível buscar indicadores.' });
   }
 };
 
@@ -210,7 +212,7 @@ const GetReservationsChart = async (req, res) => {
 
     res.status(200).json({ labels, reservations, confirmed });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar gráfico', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_CHART_FAILED', message: 'Não foi possível buscar o gráfico.' });
   }
 };
 
@@ -266,7 +268,7 @@ const GetAvailableBooksForReservation = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar livros', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_BOOK_SEARCH_FAILED', message: 'Não foi possível buscar livros.' });
   }
 };
 
@@ -298,7 +300,7 @@ const GetReservationHistoryByUser = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao buscar histórico', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_HISTORY_FAILED', message: 'Não foi possível buscar o histórico.' });
   }
 };
 
@@ -391,7 +393,7 @@ const RegisterReservationSimple = async (req, res) => {
       message:            'Reserva registada com sucesso'
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao registar reserva', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_CREATE_FAILED', message: 'Não foi possível registar a reserva.' });
   }
 };
 
@@ -499,7 +501,7 @@ const RegisterReservation = async (req, res) => {
       expiry_date:        expiryDate,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao registar reserva', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_CREATE_FAILED', message: 'Não foi possível registar a reserva.' });
   }
 };
 
@@ -585,7 +587,7 @@ const ConfirmReservation = async (req, res) => {
 
     res.status(200).json({ success: true, exemplar_id: exemplarId, message: 'Reserva confirmada' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao confirmar reserva', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_CONFIRM_FAILED', message: 'Não foi possível confirmar a reserva.' });
   }
 };
 
@@ -639,7 +641,7 @@ const CancelReservation = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Reserva cancelada' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao cancelar reserva', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_CANCEL_FAILED', message: 'Não foi possível cancelar a reserva.' });
   }
 };
 
@@ -666,7 +668,7 @@ const DeleteReservation = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Reserva removida' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Erro ao remover reserva', error: error.message });
+    res.status(500).json({ success: false, code: 'LIBRARY_RESERVATION_DELETE_FAILED', message: 'Não foi possível remover a reserva.' });
   }
 };
 

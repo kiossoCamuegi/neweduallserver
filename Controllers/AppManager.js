@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const ExecuteQuery = require("../Functions/ExecuteQuery");
 const { RegisterAuditAction } = require("./Auditory");
 const Cache = require("../Functions/CacheRoutes");
+const { createTemporaryCredential } = require("../auth/temporaryCredentials");
 
 // ══════════════════════════════════════════════════════════════════════════════
 // 🎨 CONFIGURAÇÃO DE CORES PARA CONSOLE
@@ -34,7 +35,6 @@ const LINE2 = "═".repeat(80);
 // ══════════════════════════════════════════════════════════════════════════════
 
 const BCRYPT_ROUNDS = 12;
-const DEFAULT_PASSWORD = "123Eduallsoft@#";
 const LIBRARY_ACCESS_CACHE_TTL = 1800; // 30 minutos
 
 // ── Cache Keys ────────────────────────────────────────────────────────────────
@@ -710,21 +710,25 @@ const RegisterAppManager = async (req, res) => {
     const employeeId = empRows?.[0]?.ed_employee_id;
 
     // ── Criar conta Eduall ────────────────────────────────────────────────────
-    const rawPassword  = DEFAULT_PASSWORD;
+    const credential   = createTemporaryCredential();
     const salt         = await bcrypt.genSalt(BCRYPT_ROUNDS);
-    const hashPassword = await bcrypt.hash(rawPassword, salt);
+    const hashPassword = await bcrypt.hash(credential.password, salt);
 
     await ExecuteQuery(
       res,
       `INSERT INTO eduall_user_accounts
          (ed_user_account_name, ed_user_account_email,
-          ed_user_account_password, ed_user_account_country)
-       VALUES (?, ?, ?, ?)`,
+          ed_user_account_password, ed_user_account_country,
+          ed_user_account_must_change_password,
+          ed_user_account_temporary_password_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         nameTrimmed,
         manager_email.trim().toLowerCase(),
         hashPassword,
         manager_country.trim() || "AO",
+        credential.mustChange,
+        credential.expiresAt,
       ],
       false,
       { db: "eduall_user_accounts", type: "insert", data: req }
@@ -802,7 +806,9 @@ const RegisterAppManager = async (req, res) => {
       msg: `Conta criada com sucesso para ${appMeta.label}!`,
       isExistingUser: false,
       username,
-      password: rawPassword,
+      password: credential.password,
+      temporaryPasswordExpiresAt: credential.expiresAt.toISOString(),
+      mustChangePassword: true,
       employeeId,
       userId,
       appType: manager_app_type,

@@ -1,7 +1,9 @@
 const ExecuteQuery = require("../Functions/ExecuteQuery"); 
+const { authenticatedUserId, requireSelf, tenantCode } = require("../auth/ownership");
 const { RegisterAuditAction } = require("./Auditory");
 const crypto = require("crypto");
 const bcrypt  = require("bcryptjs")
+const { createTemporaryCredential } = require("../auth/temporaryCredentials");
 
 
 // garanatir qu não existam contas de users com o emsmso email no sistema
@@ -80,11 +82,6 @@ const RegisterBulkStudentUserAccounts = async (req, res) => {
       });
     }
 
-    // 5️⃣ Gerar hash da senha padrão uma única vez
-    const DEFAULT_PASSWORD = "765*eduall#";
-    const salt = await bcrypt.genSalt(12);
-    const hashPassword = await bcrypt.hash(DEFAULT_PASSWORD, salt);
-
     // 6️⃣ Buscar todos os emails existentes de uma vez
     const existingEmailsQuery = `
       SELECT ed_user_account_email 
@@ -101,6 +98,7 @@ const RegisterBulkStudentUserAccounts = async (req, res) => {
 
     // 7️⃣ Gerar e-mails únicos e preparar inserts
     let userValues = [];
+    const temporaryCredentials = [];
     const studentLinkValues = [];
     const generatedEmails = new Set(existingEmailSet);
 
@@ -121,13 +119,23 @@ const RegisterBulkStudentUserAccounts = async (req, res) => {
       } while (generatedEmails.has(email) && attempts < 5);
       generatedEmails.add(email);
 
+      const credential = createTemporaryCredential();
+      const hashPassword = await bcrypt.hash(credential.password, 12);
       userValues.push([
         ed_student_name,
         email,
         hashPassword,
         ed_student_gender || "male", // adiciona gênero
-        "ao" // país padrão
+        "ao", // país padrão
+        credential.mustChange,
+        credential.expiresAt
       ]);
+      temporaryCredentials.push({
+        studentId: ed_student_id,
+        email,
+        temporaryPassword: credential.password,
+        expiresAt: credential.expiresAt.toISOString()
+      });
     }
 
     if (userValues.length === 0) {
@@ -139,7 +147,9 @@ const RegisterBulkStudentUserAccounts = async (req, res) => {
     // 8️⃣ Inserir usuários
     const userInsert = `
       INSERT INTO eduall_user_accounts 
-      (ed_user_account_name, ed_user_account_email, ed_user_account_password, ed_user_account_gender, ed_user_account_country)
+      (ed_user_account_name, ed_user_account_email, ed_user_account_password,
+       ed_user_account_gender, ed_user_account_country,
+       ed_user_account_must_change_password, ed_user_account_temporary_password_expires_at)
       VALUES ?`;
 
     const userResult = await ExecuteQuery(
@@ -186,7 +196,7 @@ const RegisterBulkStudentUserAccounts = async (req, res) => {
       skipped_students: existingIds.size,
       skipped_emails: existingEmailSet.size,
       total_requested: students.length,
-      default_password: DEFAULT_PASSWORD
+      temporary_credentials: temporaryCredentials
     });
 
   } catch (err) {
@@ -294,7 +304,10 @@ const GetStudentsUserAccounts = async (req, res) => {
 
 const GetSingleUserStudentAccounts = async (req, res) => {
   try {
+    if (!requireSelf(req, res)) return;
     const { ID } = req.params;
+    const instituteCode = tenantCode(req);
+    if (!instituteCode) return res.status(403).json({ success: false, code: "TENANT_REQUIRED" });
  
    const query = `
   SELECT 
@@ -381,11 +394,12 @@ const GetSingleUserStudentAccounts = async (req, res) => {
 
   WHERE 
       usac.ed_user_std_account_userCode = ? 
+      AND usac.ed_user_std_account_instituteCode = ?
       AND usac.ed_user_std_account_deleted = 0
 `;
 
 
-    const PARAMS = [ID];
+    const PARAMS = [ID, instituteCode];
 
     const rows = await ExecuteQuery(res, query, PARAMS, true, {
       db: "eduall_users_student_accounts",
@@ -413,6 +427,9 @@ const GetSingleUserStudentAccounts = async (req, res) => {
 const GetSingleUserStudentAccountsByStudentWorkspaces = async (req, res) => {
     try {
       const { ID } = req.params;
+      const userId = authenticatedUserId(req);
+      const instituteCode = tenantCode(req);
+      if (!userId || !instituteCode) return res.status(403).json({ success: false, code: "SESSION_SCOPE_REQUIRED" });
   
       const query = `
         SELECT usac.*, us.ed_user_account_picture, us.ed_user_account_id, us.ed_user_account_name
@@ -421,6 +438,8 @@ const GetSingleUserStudentAccountsByStudentWorkspaces = async (req, res) => {
         LEFT JOIN eduall_institutes AS inst ON usac.ed_user_std_account_instituteCode = inst.ed_institute_code 
         LEFT JOIN eduall_institutes_licences AS lic ON lic.ed_institute_licence_instituteCode = inst.ed_institute_code
         WHERE usac.ed_user_std_account_studentCode = ?  
+          AND usac.ed_user_std_account_userCode = ?
+          AND usac.ed_user_std_account_instituteCode = ?
           AND usac.ed_user_std_account_deleted = 0
           AND (
             lic.ed_institute_licence_endDate IS NOT NULL 
@@ -429,7 +448,7 @@ const GetSingleUserStudentAccountsByStudentWorkspaces = async (req, res) => {
           )
       `;
   
-      const PARAMS = [ID];
+      const PARAMS = [ID, userId, instituteCode];
       const rows = await ExecuteQuery(res, query, PARAMS, true, {
         db: "eduall_users_student_accounts",
         type: "select",
@@ -445,6 +464,9 @@ const GetSingleUserStudentAccountsByStudentWorkspaces = async (req, res) => {
 const GetSingleUserStudentAccountsByStudent = async (req, res) => {
     try {
       const { ID } = req.params;
+      const userId = authenticatedUserId(req);
+      const instituteCode = tenantCode(req);
+      if (!userId || !instituteCode) return res.status(403).json({ success: false, code: "SESSION_SCOPE_REQUIRED" });
   
       const query = `
         SELECT usac.*, us.ed_user_account_picture, us.ed_user_account_id, us.ed_user_account_name
@@ -454,6 +476,7 @@ const GetSingleUserStudentAccountsByStudent = async (req, res) => {
         LEFT JOIN eduall_institutes_licences AS lic ON lic.ed_institute_licence_instituteCode = inst.ed_institute_code
         WHERE usac.ed_user_std_account_studentCode = ? 
           AND usac.ed_user_std_account_userCode = ? 
+          AND usac.ed_user_std_account_instituteCode = ?
           AND usac.ed_user_std_account_deleted = 0
           AND (
             lic.ed_institute_licence_endDate IS NOT NULL 
@@ -462,7 +485,7 @@ const GetSingleUserStudentAccountsByStudent = async (req, res) => {
           )
       `;
   
-      const PARAMS = [ID, req.session.user.eduall_user_session_ID];
+      const PARAMS = [ID, userId, instituteCode];
       const rows = await ExecuteQuery(res, query, PARAMS, true, {
         db: "eduall_users_student_accounts",
         type: "select",
@@ -551,21 +574,22 @@ const ResetStudentPasswordController = async (req, res) => {
       return res.status(403).json({ msg: "Conta não está associada à sua escola!" });
     }
 
-    // 4️⃣ Resetar senha padrão
-    const DEFAULT_PASSWORD = "765*eduall#";
-    const salt = await bcrypt.genSalt(12);
-    const hashPassword = await bcrypt.hash(DEFAULT_PASSWORD, salt);
+    // 4️⃣ Emitir uma credencial temporária exclusiva
+    const credential = createTemporaryCredential();
+    const hashPassword = await bcrypt.hash(credential.password, 12);
 
     const updateQuery = `
       UPDATE eduall_user_accounts
-      SET ed_user_account_password = ?
+      SET ed_user_account_password = ?,
+          ed_user_account_must_change_password = 1,
+          ed_user_account_temporary_password_expires_at = ?
       WHERE ed_user_account_id = ?
     `;
 
     await ExecuteQuery(
       res,
       updateQuery,
-      [hashPassword, userId],
+      [hashPassword, credential.expiresAt, userId],
       false,
       { db: "eduall_user_accounts", type: "update", data: req }
     );
@@ -574,13 +598,14 @@ const ResetStudentPasswordController = async (req, res) => {
       session: req.session,
       action: 2, // ação de atualização
       form: "Reset de senha de estudante",
-      description: `Senha da conta ${email} resetada para padrão pela escola #${instituteCode}`
+      description: `Credencial temporária da conta ${email} substituída pela escola #${instituteCode}`
     });
 
    
     res.status(200).json({
-      msg: `Senha da conta ${email} resetada com sucesso para o padrão.`,
-      default_password: DEFAULT_PASSWORD
+      msg: `Senha temporária da conta ${email} emitida com sucesso.`,
+      temporary_password: credential.password,
+      temporary_password_expires_at: credential.expiresAt.toISOString()
     });
 
   } catch (err) {

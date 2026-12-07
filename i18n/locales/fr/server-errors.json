@@ -1,0 +1,5 @@
+{
+  "OPERATION_SUCCESS": "Opération terminée avec succès.",
+  "RATE_LIMITED": "Trop de requêtes. Veuillez patienter puis réessayer.",
+  "SMS_FEE_OVERDUE": "EduAll | L’élève {{name}} ({{className}}) a {{months}} de frais de scolarité en retard ({{daysLate}} jour(s) ouvré(s)). Pénalité : {{fine}} {{currency}}. Régularisez pour éviter le blocage."
+}

@@ -3,8 +3,47 @@ const { TokenExpiredError } = jwt;
 const { ensureSessionRefreshToken } = require("../auth/sessionTokens");
 const { requireUserTenantAccess } = require("../auth/tenantAccess");
 const { authorizeRouteAccess } = require("../services/accessControl");
+const ExecuteQuery = require("../Functions/ExecuteQuery");
+
+const PASSWORD_CHANGE_PATHS = new Set([
+    "/eduallchnagecurrentuserpassword/update",
+    "/eduallchangecurrentuserpassword",
+]);
+
+async function enforceTemporaryCredentialPolicy(req, res, userId) {
+    const path = String(req.path || req.originalUrl || "").split("?")[0];
+    if (PASSWORD_CHANGE_PATHS.has(path)) return true;
+
+    const rows = await ExecuteQuery(
+        res,
+        `SELECT ed_user_account_must_change_password,
+                ed_user_account_temporary_password_expires_at
+           FROM eduall_user_accounts
+          WHERE ed_user_account_id = ? AND ed_user_account_deleted = 0
+          LIMIT 1`,
+        [userId],
+        true,
+        { db: "eduall_user_accounts", type: "select", data: req }
+    );
+    const account = rows?.[0];
+    if (Number(account?.ed_user_account_must_change_password) !== 1) return true;
+
+    const expired = !account.ed_user_account_temporary_password_expires_at
+        || new Date(account.ed_user_account_temporary_password_expires_at).getTime() <= Date.now();
+    res.status(403).json({
+        success: false,
+        code: expired ? "TEMPORARY_PASSWORD_EXPIRED" : "PASSWORD_CHANGE_REQUIRED",
+        msg: expired
+            ? "A credencial temporária expirou. Solicite uma nova credencial ao administrador."
+            : "É necessário alterar a senha temporária antes de continuar.",
+    });
+    return false;
+}
 
 const VerifyToken = async (req, res, next) => {
+    if (req.authorizationAuthenticated) return next();
+    const authorization = String(req.get?.("authorization") || "");
+    const bearerToken = /^Bearer\s+(.+)$/i.exec(authorization)?.[1] || null;
     const token = req.session?.user?.eduall_user_session_refreshToken || null;
     const hasHostTenant = ["host", "subdomain"].includes(req.tenant?.source);
     const isLegacyAssetRequest =
@@ -19,7 +58,7 @@ const VerifyToken = async (req, res, next) => {
         });
     }
 
-    if (!token) {
+    if (!token && !bearerToken) {
         return res.status(401).json({
             success: false,
             code: "REFRESH_TOKEN_MISSING",
@@ -29,6 +68,30 @@ const VerifyToken = async (req, res, next) => {
 
     try {
         let decoded;
+        if (!token && bearerToken) {
+            decoded = jwt.verify(bearerToken, process.env.ACCESS_TOKEN_SECRET);
+            req.user = decoded;
+            const bearerTenant = String(decoded.tenantId || decoded.cr_institutecode || "");
+            if (
+                !bearerTenant
+                || hasHostTenant && bearerTenant !== req.tenant.instituteCode
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    code: "TENANT_SESSION_MISMATCH",
+                    msg: "O token não pertence à escola deste endereço.",
+                });
+            }
+            req.tenantContext = await requireUserTenantAccess(
+                Number(decoded.cr_usercode),
+                bearerTenant
+            );
+            if (!await enforceTemporaryCredentialPolicy(req, res, Number(decoded.cr_usercode))) return undefined;
+            const authorized = await authorizeRouteAccess(req, res);
+            if (!authorized) return undefined;
+            req.authorizationAuthenticated = true;
+            return next();
+        }
         try {
             decoded = jwt.verify(token, process.env.REFRESH_TOKEN_SECRET);
         } catch (error) {
@@ -87,8 +150,10 @@ const VerifyToken = async (req, res, next) => {
             req.tenantContext = await requireUserTenantAccess(sessionUserId, tokenTenant);
         }
 
+        if (!await enforceTemporaryCredentialPolicy(req, res, tokenUserId)) return undefined;
         const authorized = await authorizeRouteAccess(req, res);
         if (!authorized) return undefined;
+        req.authorizationAuthenticated = true;
         return next();
     } catch (error) {
         if (!(error instanceof TokenExpiredError)) {
